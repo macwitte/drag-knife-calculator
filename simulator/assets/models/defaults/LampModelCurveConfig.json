@@ -1,0 +1,658 @@
+{
+    "modelName": "LampModelCurve",
+    "menu":[
+        {
+            "description": "General",
+            "entries": [
+                "generalLampRadius",
+                "generalCountElements",
+                "generalLampHolderRadius",
+                "generalLampCableRadius"
+            ]
+        },
+        {
+            "description": "Top ring",
+            "entries": [
+                "topRingPosition",
+                "topRingMaterialThickness"
+            ]
+        },
+        {
+            "description": "Bottom ring",
+            "entries": [
+                "botRingPosition",
+                "botRingMaterialThickness"
+            ]
+        },
+        {
+            "description": "Element",
+            "entries": [
+                "elementWidth",
+                "botDiameterGap",
+                "elementMaterialThickness",
+                "elementBumpHeight",
+                "elementLampHolderPosition",
+                "elementLampHolderGapPosition",
+                "elementLampHolderCableGapHeight",
+                "p1x",
+                "p1y",
+                "p1hix",
+                "p1hiy",
+                "p1hox",
+                "p1hoy",
+                "p2x",
+                "p2y",
+                "p2hix",
+                "p2hiy",
+                "p2hox",
+                "p2hoy",
+                "p3x",
+                "p3y",
+                "p3hix",
+                "p3hiy",
+                "p3hox",
+                "p3hoy",
+                "p4x",
+                "p4y",
+                "p4hix",
+                "p4hiy",
+                "p4hox",
+                "p4hoy",
+                "p5x",
+                "p5y",
+                "p5hix",
+                "p5hiy",
+                "p5hox",
+                "p5hoy",
+                "p6x",
+                "p6y",
+                "p6hix",
+                "p6hiy",
+                "p6hox",
+                "p6hoy",
+                "p7x",
+                "p7y",
+                "p7hix",
+                "p7hiy",
+                "p7hox",
+                "p7hoy",
+                "p8x",
+                "p8y",
+                "p8hix",
+                "p8hiy",
+                "p8hox",
+                "p8hoy"
+            ]
+        }
+    ],
+    "editorData":[
+        {
+            "description": "Lampholder Position",
+            "name": "elementLampHolderPosition",
+            "type": "double",
+            "def": 30,
+            "max": 500.0,
+            "min": 0,
+            "step": 5
+        },
+        {
+            "description": "Lampholder Gap Position",
+            "name": "elementLampHolderGapPosition",
+            "type": "double",
+            "def": 70,
+            "max": 500.0,
+            "min": 0,
+            "step": 5
+        },
+        {
+            "description": "Lampholder Cable Gap Height",
+            "name": "elementLampHolderCableGapHeight",
+            "type": "double",
+            "def": 10,
+            "max": 200.0,
+            "min": 0,
+            "step": 5
+        },
+        {
+            "description": "Material Thickness",
+            "name": "elementMaterialThickness",
+            "type": "double",
+            "def": 3.0,
+            "max": 100.0,
+            "min": 0.1,
+            "step": 0.5
+        },
+        {
+            "description": "Bump Height",
+            "shortDescription": "Bump height",
+            "name": "elementBumpHeight",
+            "type": "double",
+            "def": 0.7,
+            "max": 5.0,
+            "min": 0.0,
+            "step": 0.01
+        },
+        {
+            "description": "Material Thickness",
+            "name": "topRingMaterialThickness",
+            "type": "double",
+            "def": 5.0,
+            "max": 100.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Material Thickness",
+            "name": "botRingMaterialThickness",
+            "type": "double",
+            "def": 5.0,
+            "max": 100.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Lamp Radius",
+            "name": "generalLampRadius",
+            "type": "double",
+            "def": 150.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Lampholder Radius",
+            "name": "generalLampHolderRadius",
+            "type": "double",
+            "def": 50.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Lamp Cable Radius",
+            "name": "generalLampCableRadius",
+            "type": "double",
+            "def": 17.0,
+            "max": 100.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Element width",
+            "name": "elementWidth",
+            "type": "double",
+            "def": 30.0,
+            "max": 100.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Ring Top position",
+            "name": "topRingPosition",
+            "type": "double",
+            "def": 15.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Ring Bottom position",
+            "name": "botRingPosition",
+            "type": "double",
+            "def": 75.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Bottom hole diameter",
+            "name": "botDiameterGap",
+            "type": "double",
+            "def": 75.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Element count",
+            "name": "generalCountElements",
+            "type": "integer",
+            "def": 12,
+            "max": 100,
+            "min": 2,
+            "step": 1
+        },
+        {
+            "description": "P1(X)",
+            "name": "p1x",
+            "type": "double",
+            "def": 50,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P1(Y)",
+            "name": "p1y",
+            "type": "double",
+            "def": 90,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P1 Handle In(X)",
+            "name": "p1hix",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P1 Handle In(Y)",
+            "name": "p1hiy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P1 Handle Out(X)",
+            "name": "p1hox",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P1 Handle Out(Y)",
+            "name": "p1hoy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P2(X)",
+            "name": "p2x",
+            "type": "double",
+            "def": 50,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P2(Y)",
+            "name": "p2y",
+            "type": "double",
+            "def": 70,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P2 Handle In(X)",
+            "name": "p2hix",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P2 Handle In(Y)",
+            "name": "p2hiy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P2 Handle Out(X)",
+            "name": "p2hox",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P2 Handle Out(Y)",
+            "name": "p2hoy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P3(X)",
+            "name": "p3x",
+            "type": "double",
+            "def": 90,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P3(Y)",
+            "name": "p3y",
+            "type": "double",
+            "def": -50,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P3 Handle In(X)",
+            "name": "p3hix",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P3 Handle In(Y)",
+            "name": "p3hiy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P3 Handle Out(X)",
+            "name": "p3hox",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P3 Handle Out(Y)",
+            "name": "p3hoy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P4(X)",
+            "name": "p4x",
+            "type": "double",
+            "def": 70,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P4(Y)",
+            "name": "p4y",
+            "type": "double",
+            "def": -90,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P4 Handle In(X)",
+            "name": "p4hix",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P4 Handle In(Y)",
+            "name": "p4hiy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P4 Handle Out(X)",
+            "name": "p4hox",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P4 Handle Out(Y)",
+            "name": "p4hoy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P8(X)",
+            "name": "p8x",
+            "type": "double",
+            "def": 20,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P8(Y)",
+            "name": "p8y",
+            "type": "double",
+            "def": 90,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P8 Handle In(X)",
+            "name": "p8hix",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P8 Handle In(Y)",
+            "name": "p8hiy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P8 Handle Out(X)",
+            "name": "p8hox",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P8 Handle Out(Y)",
+            "name": "p8hoy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P7(X)",
+            "name": "p7x",
+            "type": "double",
+            "def": 20,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P7(Y)",
+            "name": "p7y",
+            "type": "double",
+            "def": 70,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P7 Handle In(X)",
+            "name": "p7hix",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P7 Handle In(Y)",
+            "name": "p7hiy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P7 Handle Out(X)",
+            "name": "p7hox",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P7 Handle Out(Y)",
+            "name": "p7hoy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P6(X)",
+            "name": "p6x",
+            "type": "double",
+            "def": 60,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P6(Y)",
+            "name": "p6y",
+            "type": "double",
+            "def": -50,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P6 Handle In(X)",
+            "name": "p6hix",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P6 Handle In(Y)",
+            "name": "p6hiy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P6 Handle Out(X)",
+            "name": "p6hox",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P6 Handle Out(Y)",
+            "name": "p6hoy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P5(X)",
+            "name": "p5x",
+            "type": "double",
+            "def": 40,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P5(Y)",
+            "name": "p5y",
+            "type": "double",
+            "def": -90,
+            "max": 500,
+            "min": -500,
+            "step": 5
+        },
+        {
+            "description": "P5 Handle In(X)",
+            "name": "p5hix",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P5 Handle In(Y)",
+            "name": "p5hiy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P5 Handle Out(X)",
+            "name": "p5hox",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        },
+        {
+            "description": "P5 Handle Out(Y)",
+            "name": "p5hoy",
+            "type": "double",
+            "def": 0,
+            "max": 50,
+            "min": -50,
+            "step": 1
+        }
+    ]
+}

@@ -1,0 +1,269 @@
+{
+    "modelName": "LampModelCylinder",
+    "menu":[
+        {
+            "description": "General",
+            "entries": [
+                "generalLampRadius",
+                "generalCountElements"
+            ]
+        },
+        {
+            "description": "Top ring",
+            "entries": [
+                "topRingMaterialThickness",
+                "topRingPosition",
+                "topRingOuterWidth",
+                "topRingInnerWidth",
+                "topRingInnerSideRadiusLeft",
+                "topRingInnerSideRadiusRight",
+                "topRingCountHoles",
+                "topRingCableGapWidth",
+                "topRingGapDegree",
+                "generalLampCableRadius"
+            ]
+        },
+        {
+            "description": "Bottom ring",
+            "entries": [
+                "botRingMaterialThickness",
+                "bottomRingPosition",
+                "botRingOuterWidth"
+            ]
+        },
+        {
+            "description": "Element",
+            "entries": [
+                "elementMaterialThickness",
+                "elementHeight",
+                "elementTopWidth",
+                "elementTopHeight",
+                "elementBottomWidth",
+                "elementBottomHeight",
+                "elementBumpHeight"
+            ]
+        }
+    ],
+    "editorData":[
+        {
+            "description": "Material Thickness",
+            "shortDescription": "Material thickness",
+            "name": "botRingMaterialThickness",
+            "type": "double",
+            "def": 5.0,
+            "max": 50.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Material Thickness",
+            "shortDescription": "Material thickness",
+            "name": "topRingMaterialThickness",
+            "type": "double",
+            "def": 5.0,
+            "max": 50.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Material Thickness",
+            "shortDescription": "Material thickness",
+            "name": "elementMaterialThickness",
+            "type": "double",
+            "def": 3.0,
+            "max": 50.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Bump Height",
+            "shortDescription": "Bump height",
+            "name": "elementBumpHeight",
+            "type": "double",
+            "def": 0.7,
+            "max": 5.0,
+            "min": 0.0,
+            "step": 0.01
+        },
+        {
+            "description": "Lamp Radius",
+            "shortDescription": "Lamp radius",
+            "name": "generalLampRadius",
+            "type": "double",
+            "def": 150.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Lamp Cable Radius",
+            "shortDescription": "Cable radius",
+            "name": "generalLampCableRadius",
+            "type": "double",
+            "def": 17.0,
+            "max": 100.0,
+            "min": 0.0,
+            "step": 1.0
+        },
+        {
+            "description": "Element count",
+            "shortDescription": "Element count",
+            "name": "generalCountElements",
+            "type": "integer",
+            "def": 12,
+            "max": 100,
+            "min": 2,
+            "step": 1
+        },
+        {
+            "description": "Element top width",
+            "shortDescription": "Top width",
+            "name": "elementTopWidth",
+            "type": "double",
+            "def": 40.0,
+            "max": 100.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Element bottom width",
+            "shortDescription": "Bottom width",
+            "name": "elementBottomWidth",
+            "type": "double",
+            "def": 20.0,
+            "max": 100.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Element height",
+            "shortDescription": "Height",
+            "name": "elementHeight",
+            "type": "double",
+            "def": 100.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Element top height",
+            "shortDescription": "Top height",
+            "name": "elementTopHeight",
+            "type": "double",
+            "def": 20.0,
+            "max": 300.0,
+            "min": -300.0,
+            "step": 1.0
+        },
+        {
+            "description": "Element bottom height",
+            "shortDescription": "Bottom height",
+            "name": "elementBottomHeight",
+            "type": "double",
+            "def": 10.0,
+            "max": 300.0,
+            "min": -300.0,
+            "step": 1.0
+        },
+        {
+            "description": "Top ring position",
+            "shortDescription": "Position",
+            "name": "topRingPosition",
+            "type": "double",
+            "def": 40.0,
+            "max": 1000.0,
+            "min": -1000.0,
+            "step": 1.0
+        },
+        {
+            "description": "Top ring outer width",
+            "shortDescription": "Outer width",
+            "name": "topRingOuterWidth",
+            "type": "double",
+            "def": 25.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Top ring inner width",
+            "shortDescription": "Inner width",
+            "name": "topRingInnerWidth",
+            "type": "double",
+            "def": 25.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Top ring hole radius left",
+            "shortescription": "Hole radius left",
+            "name": "topRingInnerSideRadiusLeft",
+            "type": "double",
+            "def": 0.0,
+            "max": 2000.0,
+            "min": -2000.0,
+            "step": 1.0
+        },
+        {
+            "description": "Top ring hole radius right",
+            "shortescription": "Hole radius right",
+            "name": "topRingInnerSideRadiusRight",
+            "type": "double",
+            "def": 0.0,
+            "max": 2000.0,
+            "min": -2000.0,
+            "step": 1.0
+        },
+        {
+            "description": "Top ring holes count",
+            "shortDescription": "Holes count",
+            "name": "topRingCountHoles",
+            "type": "integer",
+            "def": 4,
+            "max": 20,
+            "min": 2,
+            "step": 1
+        },
+        {
+            "description": "Bottom ring position",
+            "shortDescription": "Position",
+            "name": "bottomRingPosition",
+            "type": "double",
+            "def": -45.0,
+            "max": 1000.0,
+            "min": -1000.0,
+            "step": 1.0
+        },
+        {
+            "description": "Bottom ring outer width",
+            "shortDescription": "Outer width",
+            "name": "botRingOuterWidth",
+            "type": "double",
+            "def": 25.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Top ring cable gap",
+            "shortDscription": "Cable gap",
+            "name": "topRingCableGapWidth",
+            "type": "double",
+            "def": 6.0,
+            "max": 100.0,
+            "min": 0.0,
+            "step": 1.0
+        },
+        {
+            "description": "Top ring gap degree",
+            "shortDescription": "Gap degree",
+            "name": "topRingGapDegree",
+            "type": "double",
+            "def": 25,
+            "max": 360,
+            "min": 0.0,
+            "step": 1.0
+        }
+    ]
+}

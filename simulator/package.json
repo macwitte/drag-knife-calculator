@@ -1,0 +1,68 @@
+{
+  "name": "laser-cut-designer",
+  "productName": "LaserCutDesigner",
+  "website": "https://mwi.github.io/temps/",
+  "version": "0.1.1",
+  "icon": "assets/app.png",
+  "description": "A simple but smart lamp designer app",
+  "main": "src/app.js",
+  "electronVersion": "25.1.0",
+  "keywords": [
+    "electron",
+    "Lamp",
+    "Design",
+    "3D",
+    "SVG",
+    "laser",
+    "cutter"
+  ],
+  "engines": {
+    "node": ">=18.16.0"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --debug",
+    "clean:dist": "rm -rf ./dist",
+    "build": "npm run build:win",
+    "build:win": "electron-builder",
+    "test": "npm run lint",
+    "lint": "standard"
+  },
+  "build": {
+    "appId": "com.mwi.app.laser-cut-designer"
+  },
+  "author": "Markus Witte <markus.witte.de@gmail.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/macwitte/laser-cut-designer.git",
+    "docs": "https://github.com/macwitte/laser-cut-designer/blob/master/README.md"
+  },
+  "bugs": {
+    "url": "https://github.com/macwitte/temps/issues"
+  },
+  "devDependencies": {
+    "devtron": "^1.4.0",
+    "electron": "^25.1.0",
+    "electron-builder": "^23.6.0",
+    "electron-installer-dmg": "^4.0.0",
+    "electron-packager": "^17.1.1",
+    "electron-prebuilt": "^1.4.13",
+    "standard": "^17.1.0"
+  },
+  "dependencies": {
+    "applescript": "^1.0.0",
+    "auto-launch": "^5.0.6",
+    "chart.js": "^2.2.1",
+    "countup.js": "^1.7.1",
+    "electron-json-storage": "^4.6.0",
+    "flatten-svg": "^0.3.0",
+    "jquery": "^3.7.0",
+    "localStorage": "^1.0.3",
+    "menubar": "^5.1.0",
+    "moment": "^2.17.1",
+    "paper": "^0.12.17",
+    "paperjs-offset": "1.0.8",
+    "three": "^0.153.0"
+  }
+}

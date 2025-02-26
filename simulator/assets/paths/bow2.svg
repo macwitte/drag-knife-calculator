@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="210mm"
+   height="297mm"
+   viewBox="0 0 210 297"
+   version="1.1"
+   id="svg5"
+   sodipodi:docname="bow2.svg"
+   inkscape:version="1.2.2 (732a01da63, 2022-12-09)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview7"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     showgrid="false"
+     inkscape:zoom="0.4204826"
+     inkscape:cx="-59.455492"
+     inkscape:cy="692.06193"
+     inkscape:window-width="1659"
+     inkscape:window-height="955"
+     inkscape:window-x="2017"
+     inkscape:window-y="2"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="layer1" />
+  <defs
+     id="defs2" />
+  <g
+     inkscape:label="Ebene 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <path
+       style="color:#000000;fill:#35806c;fill-opacity:0.206612;stroke-linecap:round;stroke-linejoin:round;stroke-dashoffset:94.9;-inkscape-stroke:none;paint-order:markers fill stroke"
+       d="M 14.579148,0.006802 A 15,15 0 0 0 0.0068821,15.420864 c 0.7692462,27.450133 6.255464,48.732669 16.0058599,64.986328 9.750395,16.253663 23.888084,26.873438 38.90039,32.656258 40.301399,15.52427 82.112028,14.50756 104.249998,24.60351 14.71716,6.71172 22.45914,19.1874 27.43946,35.41407 4.98032,16.22666 6.16635,35.09246 7.24218,50.01757 a 15,15 0 0 0 16.03907,13.88282 15,15 0 0 0 13.88281,-16.03907 c -1.04166,-14.45094 -2.04549,-35.68516 -8.48438,-56.66406 C 208.84339,143.2994 195.93554,121.4626 171.61235,110.37009 138.37942,95.214305 98.189939,97.584025 65.696336,85.067349 55.86596,81.28064 48.071187,75.530638 41.739304,64.975552 35.407422,54.420466 30.664201,38.455246 29.995164,14.581021 A 15,15 0 0 0 14.579148,0.006802 Z"
+       id="path1139" />
+  </g>
+</svg>

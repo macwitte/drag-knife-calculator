@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Laser Cut Designer</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css?family=Rubik" rel="stylesheet">
+
+</head>
+
+<body>
+
+    <div id="mainArea">
+        <div id="leftArea">
+            <div class="menu">
+                <button class="accordion active">Project Info</button>
+                <div id="projectInfo" class="panel" style="display:block">
+                </div>
+                <button class="accordion active">Project Settings</button>
+                <div id="projectSettings" class="panel" style="display:block">
+                </div>
+                <button class="accordion active">Model List</button>
+                <div id="modelList" class="panel" style="display:block">
+                </div>
+                <button class="accordion active">Export Options</button>
+                <div id="exportOptions" class="panel" style="display:block">
+                </div>
+
+            </div>
+        </div>
+
+        <div id="rightArea">
+            <div class="main">
+                <div class="tab">
+                    <button class="tablink" onclick="openTab(event, 'mainSVGPreview')">SVG Preview</button>
+                    <button class="tablink" onclick="openTab(event, 'main2DPreview')">2D Preview</button>
+                    <button class="tablink" onclick="openTab(event, 'main3DPreview')">3D Preview</button>
+                </div>           
+                <div id="mainSVGPreview" class="tabcontent">
+                </div>    
+                <div id="main2DPreview" class="tabcontent">
+                </div>
+                <div id="main3DPreview" class="tabcontent">
+                </div>
+            </div>
+        </div>
+    </div>            
+    <script type="text/javascript" src="./main.js"></script>
+</body>
+</html>

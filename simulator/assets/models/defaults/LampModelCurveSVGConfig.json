@@ -1,0 +1,429 @@
+{
+    "modelName": "LampModelCurveSVG",
+    "menu":[
+        {
+            "description": "General",
+            "entries": [
+                "generalLampScale",
+                "generalCountElements",
+                "generalShowLampModel",
+                "generalLampHolderRadius",
+                "generalLampCableRadius"
+            ]
+        },
+        {
+            "description": "Top ring",
+            "entries": [
+                "topRingPosition",
+                "topRingMaterialThickness",
+                "topRingTexture",
+                "topRingColor",
+                "topRingOpacity",
+                "topRingInnerGap",
+                "topRingAddInnerWidth",
+		        "topRingAddOuterWidth",
+                "topRingEnableLampholderStructure",
+                "topRingInnerWidth",
+                "topRingInnerSideRadiusLeft",
+                "topRingInnerSideRadiusRight",
+                "topRingCountHoles",
+                "topRingCableGapWidth",
+                "topRingGapDegree"
+            ]
+        },
+        {
+            "description": "Bottom ring",
+            "entries": [
+                "botRingPosition",
+                "botRingCount",
+                "botRingMaterialThickness",
+                "botRingTexture",
+                "botRingColor",
+                "botRingOpacity",
+                "botRingInnerGap",
+                "botRingAddInnerWidth",
+		        "botRingAddOuterWidth"
+            ]
+        },
+        {
+            "description": "Element",
+            "entries": [
+                "elementMaterialThickness",
+                "elementTexture",
+                "elementColor",
+                "elementOpacity",
+                "elementBumpHeight",
+                "elementLampHolderPosition",
+                "elementLampHolderTopWidth",
+                "elementLampHolderBotWidth",
+                "loadSVG",
+                "elementOffset",
+                "elementScaleHight",
+                "elementMoveHorizontal"
+            ]
+        }
+    ],
+    "editorData":[
+        {
+            "description": "Lampholder Position",
+            "name": "elementLampHolderPosition",
+            "type": "double",
+            "def": 30,
+            "max": 500.0,
+            "min": 0,
+            "step": 5
+        },
+        {
+            "description": "Lampholder Top Height",
+            "name": "elementLampHolderTopWidth",
+            "type": "double",
+            "def": 20,
+            "max": 200.0,
+            "min": 0,
+            "step": 2
+        },
+        {
+            "description": "Lampholder Bottom Height",
+            "name": "elementLampHolderBotWidth",
+            "type": "double",
+            "def": 30,
+            "max": 200.0,
+            "min": 0,
+            "step": 2
+        },
+        {
+            "description": "Material Thickness",
+            "name": "elementMaterialThickness",
+            "type": "double",
+            "def": 3.0,
+            "max": 100.0,
+            "min": 0.1,
+            "step": 0.5
+        },
+        {
+            "description": "Bump Height",
+            "shortDescription": "Bump height",
+            "name": "elementBumpHeight",
+            "type": "double",
+            "def": 0.7,
+            "max": 5.0,
+            "min": 0.0,
+            "step": 0.01
+        },
+        {
+            "description": "Material Thickness",
+            "name": "topRingMaterialThickness",
+            "type": "double",
+            "def": 5.0,
+            "max": 100.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Top Ring Outer width",
+            "shortDescription": "Outer Width",
+            "name": "topRingOuterWidth",
+            "type": "double",
+            "def": 25.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Top Ring Inner Width",
+            "shortDescription": "Lampholder Inner Width",
+            "name": "topRingInnerWidth",
+            "type": "double",
+            "def": 25.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Lampholder Hole Radius Left",
+            "shortDescription": "Lampholder Hole Radius Left",
+            "name": "topRingInnerSideRadiusLeft",
+            "type": "double",
+            "def": 0.0,
+            "max": 2000.0,
+            "min": -2000.0,
+            "step": 1.0
+        },
+        {
+            "description": "Lampholder Hole Radius Right",
+            "shortDescription": "Lampholder Hole Radius Right",
+            "name": "topRingInnerSideRadiusRight",
+            "type": "double",
+            "def": 0.0,
+            "max": 2000.0,
+            "min": -2000.0,
+            "step": 1.0
+        },
+        {
+            "description": "Lampholder Holes Count",
+            "shortDescription": "Lampholder Holes Count",
+            "name": "topRingCountHoles",
+            "type": "integer",
+            "def": 4,
+            "max": 20,
+            "min": 2,
+            "step": 1
+        },
+        {
+            "description": "Lampholder Cable Gap",
+            "shortDscription": "Lampholder Cable Gap",
+            "name": "topRingCableGapWidth",
+            "type": "double",
+            "def": 6.0,
+            "max": 100.0,
+            "min": 0.0,
+            "step": 1.0
+        },
+        {
+            "description": "Lampholder Gap Degree",
+            "shortDescription": "Lampholder Gap Degree",
+            "name": "topRingGapDegree",
+            "type": "double",
+            "def": 25,
+            "max": 360,
+            "min": 0.0,
+            "step": 1.0
+        },
+        {
+            "description": "Material Thickness",
+            "name": "botRingMaterialThickness",
+            "type": "double",
+            "def": 5.0,
+            "max": 100.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Lamp Scale (%)",
+            "name": "generalLampScale",
+            "type": "double",
+            "def": 100.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 5.0
+        },
+        {
+            "description": "Show Lamp Model",
+            "name": "generalShowLampModel",
+            "type": "boolean",
+            "def": true
+        },
+        {
+            "description": "Lampholder Radius",
+            "name": "generalLampHolderRadius",
+            "type": "double",
+            "def": 50.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Lamp Cable Radius",
+            "name": "generalLampCableRadius",
+            "type": "double",
+            "def": 17.0,
+            "max": 100.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Ring Top position",
+            "name": "topRingPosition",
+            "type": "double",
+            "def": 15.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Inner Gap",
+            "name": "topRingInnerGap",
+            "type": "boolean",
+            "def": true
+        },
+        {
+            "description": "Add Outer Radius",
+            "name": "topRingAddOuterWidth",
+            "type": "double",
+            "def": 0.0,
+            "max": 100.0,
+            "min": -100.0,
+            "step": 1.0
+        },
+        {
+            "description": "Add Inner Radius",
+            "name": "topRingAddInnerWidth",
+            "type": "double",
+            "def": 0.0,
+            "max": 100.0,
+            "min": -100.0,
+            "step": 1.0
+        },
+        {
+            "description": "Enable Lampholder Structure",
+            "name": "topRingEnableLampholderStructure",
+            "type": "boolean",
+            "def": false
+        },
+        {
+            "description": "Ring Bottom position",
+            "name": "botRingPosition",
+            "type": "double",
+            "def": 75.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 1.0
+        },
+        {
+            "description": "Ring Bottom Count",
+            "name": "botRingCount",
+            "type": "integer",
+            "def": 1,
+            "max": 10,
+            "min": 1,
+            "step": 1
+        },
+        {
+            "description": "Inner Gap",
+            "name": "botRingInnerGap",
+            "type": "boolean",
+            "def": true
+        },
+        {
+            "description": "Add Outer Radius",
+            "name": "botRingAddOuterWidth",
+            "type": "double",
+            "def": 0.0,
+            "max": 100.0,
+            "min": -100.0,
+            "step": 1.0
+        },
+        {
+            "description": "Add Inner Radius",
+            "name": "botRingAddInnerWidth",
+            "type": "double",
+            "def": 0.0,
+            "max": 100.0,
+            "min": -100.0,
+            "step": 1.0
+        },
+        {
+            "description": "Element Count",
+            "name": "generalCountElements",
+            "type": "integer",
+            "def": 12,
+            "max": 100,
+            "min": 2,
+            "step": 1
+        },
+        {
+            "description": "SVG Element",
+            "shortDescription": "Load",
+            "name": "loadSVG",
+            "type": "button",
+            "def": "Load",
+            "onclick": "configButtonLoadSVG"
+        },
+        {
+            "description": "SVG Offset",
+            "name": "elementOffset",
+            "type": "double",
+            "def": 0.0,
+            "max": 100.0,
+            "min": -100.0,
+            "step": 1.0
+        },
+        {
+            "description": "SVG Scale Vertical (%)",
+            "name": "elementScaleHight",
+            "type": "double",
+            "def": 100.0,
+            "max": 1000.0,
+            "min": 1.0,
+            "step": 5.0
+        },
+        {
+            "description": "SVG Move Horizontal",
+            "name": "elementMoveHorizontal",
+            "type": "double",
+            "def": 65.0,
+            "max": 1000.0,
+            "min": -1000.0,
+            "step": 5.0
+        },
+        {
+            "description": "Texture",
+            "name": "elementTexture",
+            "type": "text",
+            "def": "wooden-plank-texture.jpg"
+        },
+        {
+            "description": "Texture",
+            "name": "topRingTexture",
+            "type": "text",
+            "def": "wooden-plank-texture.jpg"
+        },
+        {
+            "description": "Texture",
+            "name": "botRingTexture",
+            "type": "text",
+            "def": "wooden-plank-texture.jpg"
+        },
+        {
+            "description": "Opacity",
+            "name": "elementOpacity",
+            "type": "double",
+            "def": 1.0,
+            "max": 1.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Opacity",
+            "name": "topRingOpacity",
+            "type": "double",
+            "def": 1.0,
+            "max": 1.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Opacity",
+            "name": "botRingOpacity",
+            "type": "double",
+            "def": 1.0,
+            "max": 1.0,
+            "min": 0.1,
+            "step": 0.1
+        },
+        {
+            "description": "Color",
+            "name": "elementColor",
+            "type": "text",
+            "def": "#FFFFFF"
+        },
+        {
+            "description": "Color",
+            "name": "topRingColor",
+            "type": "text",
+            "def": "#FFFFFF"
+        },
+        {
+            "description": "Color",
+            "name": "botRingColor",
+            "type": "text",
+            "def": "#FFFFFF"
+        },
+        {
+            "description": "Default Data for Element. Not visible in ConfigSettings",
+            "name": "elementSVGData",
+            "def": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjwhLS0gQ3JlYXRlZCB3aXRoIElua3NjYXBlIChodHRwOi8vd3d3Lmlua3NjYXBlLm9yZy8pIC0tPgoKPHN2ZwogICB3aWR0aD0iMjEwbW0iCiAgIGhlaWdodD0iMjk3bW0iCiAgIHZpZXdCb3g9IjAgMCAyMTAgMjk3IgogICB2ZXJzaW9uPSIxLjEiCiAgIGlkPSJzdmc1IgogICBzb2RpcG9kaTpkb2NuYW1lPSJib3cxLnN2ZyIKICAgaW5rc2NhcGU6dmVyc2lvbj0iMS4yLjIgKDczMmEwMWRhNjMsIDIwMjItMTItMDkpIgogICB4bWxuczppbmtzY2FwZT0iaHR0cDovL3d3dy5pbmtzY2FwZS5vcmcvbmFtZXNwYWNlcy9pbmtzY2FwZSIKICAgeG1sbnM6c29kaXBvZGk9Imh0dHA6Ly9zb2RpcG9kaS5zb3VyY2Vmb3JnZS5uZXQvRFREL3NvZGlwb2RpLTAuZHRkIgogICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgIHhtbG5zOnN2Zz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgogIDxzb2RpcG9kaTpuYW1lZHZpZXcKICAgICBpZD0ibmFtZWR2aWV3NyIKICAgICBwYWdlY29sb3I9IiNmZmZmZmYiCiAgICAgYm9yZGVyY29sb3I9IiM2NjY2NjYiCiAgICAgYm9yZGVyb3BhY2l0eT0iMS4wIgogICAgIGlua3NjYXBlOnNob3dwYWdlc2hhZG93PSIyIgogICAgIGlua3NjYXBlOnBhZ2VvcGFjaXR5PSIwLjAiCiAgICAgaW5rc2NhcGU6cGFnZWNoZWNrZXJib2FyZD0iMCIKICAgICBpbmtzY2FwZTpkZXNrY29sb3I9IiNkMWQxZDEiCiAgICAgaW5rc2NhcGU6ZG9jdW1lbnQtdW5pdHM9Im1tIgogICAgIHNob3dncmlkPSJmYWxzZSIKICAgICBpbmtzY2FwZTp6b29tPSIwLjQyMDQ4MjYiCiAgICAgaW5rc2NhcGU6Y3g9Ii01OS40NTU0OTIiCiAgICAgaW5rc2NhcGU6Y3k9IjY5Mi4wNjE5MyIKICAgICBpbmtzY2FwZTp3aW5kb3ctd2lkdGg9IjE2NTkiCiAgICAgaW5rc2NhcGU6d2luZG93LWhlaWdodD0iOTU1IgogICAgIGlua3NjYXBlOndpbmRvdy14PSIyMDE3IgogICAgIGlua3NjYXBlOndpbmRvdy15PSIyIgogICAgIGlua3NjYXBlOndpbmRvdy1tYXhpbWl6ZWQ9IjAiCiAgICAgaW5rc2NhcGU6Y3VycmVudC1sYXllcj0ibGF5ZXIxIiAvPgogIDxkZWZzCiAgICAgaWQ9ImRlZnMyIiAvPgogIDxnCiAgICAgaW5rc2NhcGU6bGFiZWw9IkViZW5lIDEiCiAgICAgaW5rc2NhcGU6Z3JvdXBtb2RlPSJsYXllciIKICAgICBpZD0ibGF5ZXIxIj4KICAgIDxwYXRoCiAgICAgICBzdHlsZT0iY29sb3I6IzAwMDAwMDtmaWxsOiMzNTgwNmM7ZmlsbC1vcGFjaXR5OjAuMjA2NjEyO3N0cm9rZS1saW5lY2FwOnJvdW5kO3N0cm9rZS1saW5lam9pbjpyb3VuZDtzdHJva2UtZGFzaG9mZnNldDo5NC45Oy1pbmtzY2FwZS1zdHJva2U6bm9uZTtwYWludC1vcmRlcjptYXJrZXJzIGZpbGwgc3Ryb2tlIgogICAgICAgZD0iTSAxNC4zODM4MzUsMC4wMTI2NjEyNyBBIDE1LDE1IDAgMCAwIDAuMDEyNzQxNTUsMTUuNjE4MTMgQyAxLjY2MDgwNjYsNTUuNjU5MTkxIDIzLjEzMzAwNCw5MC42MDU1OTYgNTYuNDk5MDcsOTkuMzU2NDE1IGMgMzkuMzU3ODY2LDEwLjMyMjI2NSA4MS4xMjM4OSw5LjU2NDYwNSAxMDQuNDQxNDEsMTYuODA0Njg1IDE3LjE0NTEyLDUuMzIzNTcgMjMuNTAxNTQsMTEuNDMyNzIgMjcuMTQwNjIsMTcuNDk2MSAzLjYzOTA4LDYuMDYzMzcgNC43NDYxMSwxMy44NTM4MiA1LjgwNjY0LDIzLjg3MTA5IGEgMTUsMTUgMCAwIDAgMTYuNDk2MSwxMy4zMzc4OSAxNSwxNSAwIDAgMCAxMy4zMzc4OSwtMTYuNDk2MDkgYyAtMS4wNTY5NiwtOS45ODM0NSAtMi4xMzc4NSwtMjMuMTg3MjggLTkuOTE3OTcsLTM2LjE1MDM5IEMgMjA2LjAyMzYzLDEwNS4yNTY1OCAxOTEuNzMwMjMsOTQuMzA5MTc1IDE2OS44MzUwMSw4Ny41MTA3MDggMTM3Ljc4MTYxLDc3LjU1ODEzMSA5Ny41NDc1MzMsNzkuMTA2MzMgNjQuMTEwMzk4LDcwLjMzNjg4IDQ3Ljc5MTEsNjYuMDU2ODY4IDMxLjIxNTg1Myw0NC4yMzExODIgMjkuOTg3MzUxLDE0LjM4Mzc1NSBBIDE1LDE1IDAgMCAwIDE0LjM4MzgzNSwwLjAxMjY2MTI3IFoiCiAgICAgICBpZD0icGF0aDExMTciIC8+CiAgPC9nPgo8L3N2Zz4K"
+        }
+
+    ]
+}

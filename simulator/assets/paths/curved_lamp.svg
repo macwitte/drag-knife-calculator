@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="100mm"
+   height="100mm"
+   version="1.1"
+   id="svg74"
+   sodipodi:docname="curved_lamp.svg"
+   inkscape:version="1.2.2 (732a01da63, 2022-12-09)"
+   viewBox="0 0 100 100"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs78" />
+  <sodipodi:namedview
+     id="namedview76"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     showgrid="false"
+     inkscape:zoom="0.22076463"
+     inkscape:cx="-740.60778"
+     inkscape:cy="525.4465"
+     inkscape:window-width="1641"
+     inkscape:window-height="787"
+     inkscape:window-x="2084"
+     inkscape:window-y="102"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="svg74" />
+  <path
+     fill-rule="nonzero"
+     d="m 33.308487,6.9209565 c -1.218954,5.9576375 2.179478,13.0164825 4.356957,15.9937425 21.0824,19.759562 71.576416,38.966553 60.859761,54.049518 -4.251153,5.983213 -7.402369,11.819705 -28.10986,19.998066 -14.176727,3.694467 -15.709469,3.306587 -21.0824,2.499751 C 59.389086,92.158642 71.51422,84.989061 70.415345,76.964217 61.968739,51.324781 24.575173,36.587836 0.14068002,16.970029 L 0,9.3206302 C 14.251766,-2.2968207 36.108696,-3.0049272 33.308487,6.9209565 Z"
+     id="path2"
+     sodipodi:nodetypes="ccscccccc"
+     style="stroke-width:1" />
+</svg>
