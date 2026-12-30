@@ -5,6 +5,8 @@ Mach3-compatible **drag-knife G-code**.
 
 See [DOCUMENTATION.md](DOCUMENTATION.md) for the full user and developer manual
 (the same content is available as [DOCUMENTATION.pdf](DOCUMENTATION.pdf)).
+License details are in [LICENSE_INFORMATION.md](LICENSE_INFORMATION.md) and the
+CycloneDX SBOM is [sbom.cdx.json](sbom.cdx.json).
 
 Features:
 
@@ -187,4 +189,6 @@ assets/
 build/
   icon.ico              Windows executable / installer icon
 dist/                   Built Windows installer and unpacked app (generated)
+sbom.cdx.json           CycloneDX SBOM for runtime and build packages
+LICENSE_INFORMATION.md  License summary and full package license table
 ```
