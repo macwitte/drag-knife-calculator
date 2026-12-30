@@ -129,9 +129,24 @@ function buildMenu () {
       label: 'View',
       submenu: [
         {
+          label: '2D Toolpath View',
+          accelerator: 'CmdOrCtrl+1',
+          click: () => sendMenuAction('view-2d')
+        },
+        {
+          label: '3D Cut Simulator',
+          accelerator: 'CmdOrCtrl+2',
+          click: () => sendMenuAction('view-3d')
+        },
+        { type: 'separator' },
+        {
           label: 'Fit Drawing to Window',
           accelerator: 'CmdOrCtrl+0',
           click: () => sendMenuAction('fit-view')
+        },
+        {
+          label: 'Load Calibration Pattern',
+          click: () => sendMenuAction('load-calibration')
         },
         {
           label: 'Reset Settings to Defaults',
@@ -155,7 +170,7 @@ function buildMenu () {
               type: 'info',
               title: 'About Drag Knife Calculator',
               message: 'Drag Knife Calculator ' + app.getVersion(),
-              detail: 'Converts SVG artwork into Mach3-compatible drag-knife G-code.\n\nSettings include knife offset, feed rates, depths, corner rotation threshold and path precision. Supports drawn or imported SVGs, mirroring, material border cutting, SVG export and G-code export.'
+              detail: 'Converts SVG artwork into Mach3-compatible drag-knife G-code.\n\nFeatures: knife profiles with per-knife calibration, a 3D cut simulator with trailing-blade kinematics, 2D toolpath preview, feed rates, depths, corner rotation threshold, path precision, mirroring, material border cutting, SVG export and G-code export.'
             })
           }
         }

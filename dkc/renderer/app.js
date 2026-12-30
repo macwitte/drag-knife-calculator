@@ -1,11 +1,46 @@
-/* global DragKnifeConverter */
+/* global DragKnifeConverter, CutSimulator3D */
 (function () {
   'use strict'
 
   const converter = window.DragKnifeConverter
+  const sim = window.CutSimulator3D || null
   const api = window.api
 
   const STORAGE_KEY = 'drag-knife-calculator.settings.v1'
+  const PROFILES_KEY = 'drag-knife-calculator.profiles.v1'
+  const PROFILE_KEYS = ['knife_size', 'blade_width', 'blade_length', 'rot_depth']
+
+  const BUILTIN_PROFILES = [
+    {
+      id: 'builtin-fine',
+      name: 'Fine Detail — 0.25 mm',
+      badge: 'Fine Detail',
+      builtin: true,
+      settings: { knife_size: 0.25, blade_width: 0.4, blade_length: 18, rot_depth: 0.3 }
+    },
+    {
+      id: 'builtin-standard',
+      name: 'Standard — 0.35 mm',
+      badge: 'Standard',
+      builtin: true,
+      settings: { knife_size: 0.35, blade_width: 0.6, blade_length: 24, rot_depth: 0.4 }
+    },
+    {
+      id: 'builtin-deep',
+      name: 'Deep Cut — 0.50 mm',
+      badge: 'Deep Cut',
+      builtin: true,
+      settings: { knife_size: 0.5, blade_width: 0.8, blade_length: 30, rot_depth: 0.42 }
+    },
+    {
+      id: 'builtin-heavy',
+      name: 'Heavy Duty — 0.80 mm',
+      badge: 'Heavy Duty',
+      builtin: true,
+      settings: { knife_size: 0.8, blade_width: 1.1, blade_length: 36, rot_depth: 0.45 }
+    }
+  ]
+
   const $ = (id) => document.getElementById(id)
 
   let toastTimer = null
@@ -13,7 +48,19 @@
   let resizeRaf = null
   let dragDepth = 0
 
+  // Profiles
+  let customProfiles = []
+  let selectedProfileId = 'builtin-standard'
+
+  // Views / simulator
+  let currentView = '2d'
+  let simInitialized = false
+  let simDirty = true
+  let simTimer = null
+  let latestState = null
+
   const els = {}
+  const maps = { resizeObserver: null }
 
   function cacheElements () {
     ;[
@@ -21,9 +68,17 @@
       'btnCopySmall', 'btnSaveSmall', 'btnReset', 'btnFit', 'btnZoomIn', 'btnZoomOut',
       'dropZone', 'dropZoneLabel', 'dropOverlay', 'emptyState', 'canvasArea', 'canvas',
       'gcodeText', 'toast', 'fileBadge', 'materialDims', 'statPaths', 'statLines',
-      'statLength', 'statTime'
+      'statLength', 'statTime',
+      'knifeProfile', 'profileStatus', 'profileSummary', 'btnSaveProfile',
+      'btnRevertProfile', 'btnDeleteProfile', 'btnCalibSvg', 'calibDetails',
+      'calibRadius', 'btnApplyCalib',
+      'tab2d', 'tab3d', 'view2d', 'view3d', 'viewInfo', 'threeArea'
     ].forEach(function (id) { els[id] = $(id) })
   }
+
+  // ---------------------------------------------------------------------
+  // Settings persistence
+  // ---------------------------------------------------------------------
 
   function loadStoredSettings () {
     try {
@@ -89,6 +144,7 @@
     if (!partial) return
     const applied = converter.applySettings(partial)
     if (syncInput) syncInputsFromSettings(applied)
+    updateProfileUi(applied)
     scheduleSettingsSave(applied)
   }
 
@@ -99,6 +155,260 @@
     }, 150)
   }
 
+  // ---------------------------------------------------------------------
+  // Knife profiles
+  // ---------------------------------------------------------------------
+
+  function loadProfiles () {
+    try {
+      const raw = window.localStorage.getItem(PROFILES_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed && Array.isArray(parsed.custom)) {
+          customProfiles = parsed.custom.filter(function (p) {
+            return p && typeof p.id === 'string' && typeof p.name === 'string' &&
+              p.settings && typeof p.settings === 'object'
+          }).map(function (p) {
+            const clean = {}
+            PROFILE_KEYS.forEach(function (k) {
+              if (Number.isFinite(Number(p.settings[k]))) clean[k] = Number(p.settings[k])
+            })
+            return { id: p.id, name: p.name, builtin: false, settings: clean }
+          })
+        }
+        if (typeof parsed.selectedId === 'string') selectedProfileId = parsed.selectedId
+      }
+    } catch (err) {
+      customProfiles = []
+    }
+    if (!getProfileById(selectedProfileId)) selectedProfileId = 'builtin-standard'
+  }
+
+  function persistProfiles () {
+    try {
+      window.localStorage.setItem(PROFILES_KEY, JSON.stringify({
+        selectedId: selectedProfileId,
+        custom: customProfiles.map(function (p) {
+          return { id: p.id, name: p.name, settings: p.settings }
+        })
+      }))
+    } catch (err) {
+      // Ignore storage failures.
+    }
+  }
+
+  function getAllProfiles () {
+    return BUILTIN_PROFILES.concat(customProfiles)
+  }
+
+  function getProfileById (id) {
+    const all = getAllProfiles()
+    for (let i = 0; i < all.length; i++) {
+      if (all[i].id === id) return all[i]
+    }
+    return null
+  }
+
+  function renderProfileSelect () {
+    const select = els.knifeProfile
+    if (!select) return
+    while (select.firstChild) select.removeChild(select.firstChild)
+
+    function addGroup (label, list) {
+      if (!list.length) return
+      const group = document.createElement('optgroup')
+      group.label = label
+      list.forEach(function (p) {
+        const opt = document.createElement('option')
+        opt.value = p.id
+        opt.textContent = p.name
+        group.appendChild(opt)
+      })
+      select.appendChild(group)
+    }
+
+    addGroup('Built-in profiles', BUILTIN_PROFILES)
+    addGroup('Custom profiles', customProfiles)
+    select.value = selectedProfileId
+    if (select.value !== selectedProfileId) {
+      selectedProfileId = 'builtin-standard'
+      select.value = selectedProfileId
+    }
+  }
+
+  function updateProfileUi (settings) {
+    const s = settings || converter.getSettings()
+    const profile = getProfileById(selectedProfileId) || BUILTIN_PROFILES[1]
+    let modified = false
+    if (profile) {
+      for (let i = 0; i < PROFILE_KEYS.length; i++) {
+        const key = PROFILE_KEYS[i]
+        const storedVal = Number(profile.settings[key])
+        if (!Number.isFinite(storedVal)) continue
+        if (Math.abs(Number(s[key]) - storedVal) > 1e-6) {
+          modified = true
+          break
+        }
+      }
+    }
+
+    if (els.profileStatus) {
+      const base = profile ? (profile.builtin ? profile.badge : 'Custom') : 'Standard'
+      els.profileStatus.textContent = base + (modified ? ' · modified' : '')
+      els.profileStatus.classList.toggle('modified', modified)
+      els.profileStatus.title = profile ? profile.name : ''
+    }
+    if (els.profileSummary) {
+      els.profileSummary.textContent =
+        'Offset ' + Number(s.knife_size).toFixed(2) + ' mm · blade ' +
+        Number(s.blade_width).toFixed(2) + '×' + Number(s.blade_length).toFixed(1) +
+        ' mm · swivel ' + Number(s.rot_depth).toFixed(2) + ' mm'
+    }
+    if (els.btnDeleteProfile) {
+      els.btnDeleteProfile.disabled = !profile || !!profile.builtin
+    }
+    if (els.btnRevertProfile) {
+      els.btnRevertProfile.disabled = !modified
+    }
+    if (els.btnSaveProfile) {
+      els.btnSaveProfile.title = profile && profile.builtin
+        ? 'Save the current knife parameters as a new custom profile'
+        : 'Save the current knife parameters to this profile'
+    }
+  }
+
+  function applyProfile (id, announce) {
+    const profile = getProfileById(id)
+    if (!profile) return null
+    selectedProfileId = id
+    persistProfiles()
+    const applied = converter.applySettings(Object.assign({}, profile.settings))
+    setInputValues(applied)
+    updateProfileUi(applied)
+    scheduleSettingsSave(applied)
+    renderProfileSelect()
+    if (announce) showToast('Applied profile "' + profile.name + '".')
+    return applied
+  }
+
+  function saveProfile () {
+    const s = converter.getSettings()
+    const snapshot = {}
+    PROFILE_KEYS.forEach(function (key) { snapshot[key] = s[key] })
+    const current = getProfileById(selectedProfileId)
+
+    if (current && !current.builtin) {
+      current.settings = snapshot
+      persistProfiles()
+      updateProfileUi(s)
+      showToast('Saved profile "' + current.name + '".', 'success')
+      return
+    }
+
+    const baseName = (current ? current.badge : 'Custom') + ' (custom)'
+    const existingNames = {}
+    getAllProfiles().forEach(function (p) { existingNames[p.name] = true })
+    let name = baseName
+    let n = 2
+    while (existingNames[name]) {
+      name = baseName + ' ' + n
+      n++
+    }
+    const id = 'custom-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e6).toString(36)
+    customProfiles.push({ id: id, name: name, builtin: false, settings: snapshot })
+    selectedProfileId = id
+    persistProfiles()
+    renderProfileSelect()
+    updateProfileUi(s)
+    showToast('Created custom profile "' + name + '".', 'success')
+  }
+
+  function revertProfile () {
+    const profile = getProfileById(selectedProfileId)
+    if (!profile) return
+    const applied = converter.applySettings(Object.assign({}, profile.settings))
+    setInputValues(applied)
+    updateProfileUi(applied)
+    scheduleSettingsSave(applied)
+    showToast('Reverted to profile "' + profile.name + '".')
+  }
+
+  function deleteProfile () {
+    const current = getProfileById(selectedProfileId)
+    if (!current || current.builtin) return
+    customProfiles = customProfiles.filter(function (p) { return p.id !== current.id })
+    selectedProfileId = 'builtin-standard'
+    persistProfiles()
+    applyProfile('builtin-standard', false)
+    showToast('Deleted profile "' + current.name + '".')
+  }
+
+  // ---------------------------------------------------------------------
+  // Calibration pattern & helper
+  // ---------------------------------------------------------------------
+
+  function buildCalibrationSvg () {
+    const W = 120
+    const H = 120
+
+    // 5-point star centred at (94, 100).
+    const cx = 94
+    const cy = 100
+    const outer = 10.5
+    const inner = 4.6
+    const star = []
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outer : inner
+      const a = -Math.PI / 2 + (i * Math.PI) / 5
+      star.push((cx + r * Math.cos(a)).toFixed(3) + ' ' + (cy + r * Math.sin(a)).toFixed(3))
+    }
+
+    let svg = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    svg += '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + 'mm" height="' + H + 'mm" viewBox="0 0 ' + W + ' ' + H + '">\n'
+    svg += '  <rect x="0" y="0" width="' + W + '" height="' + H + '" fill="none" stroke="#94a3b8" stroke-width="0.2"/>\n'
+    svg += '  <g fill="none" stroke="#000000" stroke-width="0.25">\n'
+    // 60 mm calibration square: measure the rounded corner radius after cutting.
+    svg += '    <path d="M 30 20 L 90 20 L 90 80 L 30 80 Z"/>\n'
+    // Circle (no sharp corners) to check contour tracking and cut depth.
+    svg += '    <path d="M 72 50 A 12 12 0 1 1 48 50 A 12 12 0 1 1 72 50 Z"/>\n'
+    // 45-degree diamond (90-degree corners at a different orientation).
+    svg += '    <path d="M 60 85 L 72 97 L 60 109 L 48 97 Z"/>\n'
+    // Sharp 36-degree points to check the angle threshold.
+    svg += '    <path d="M ' + star.join(' L ') + ' Z"/>\n'
+    svg += '  </g>\n'
+    svg += '</svg>\n'
+    return svg
+  }
+
+  function loadCalibrationPattern () {
+    try {
+      converter.loadSvgText(buildCalibrationSvg(), 'DragKnife-Calibration-120mm.svg')
+      switchView('2d')
+      showToast('Calibration pattern loaded (120 mm sheet, 60 mm square).', 'success')
+    } catch (err) {
+      showToast(err && err.message ? err.message : String(err), 'error')
+    }
+  }
+
+  function applyCalibrationRadius () {
+    if (!els.calibRadius) return
+    const value = parseFloat(els.calibRadius.value)
+    if (!Number.isFinite(value) || value <= 0) {
+      showToast('Enter a measured radius greater than 0 mm.', 'error')
+      return
+    }
+    const applied = converter.applySettings({ knife_size: value })
+    setInputValues(applied)
+    updateProfileUi(applied)
+    scheduleSettingsSave(applied)
+    if (els.profileSummary) updateProfileUi(applied)
+    showToast('Knife offset set to ' + Number(applied.knife_size).toFixed(3) + ' mm.', 'success')
+  }
+
+  // ---------------------------------------------------------------------
+  // UI helpers
+  // ---------------------------------------------------------------------
+
   function showToast (message, type) {
     const toast = els.toast
     if (!toast) return
@@ -107,7 +417,7 @@
     if (toastTimer) window.clearTimeout(toastTimer)
     toastTimer = window.setTimeout(function () {
       toast.classList.remove('visible')
-    }, 3200)
+    }, type === 'warning' ? 7000 : 3200)
   }
 
   function formatLength (mm) {
@@ -127,6 +437,7 @@
   }
 
   function updateUiFromState (state) {
+    latestState = state
     const hasSource = !!state.hasSource
     const hasGcode = !!(state.gcode && state.gcode.length)
 
@@ -167,12 +478,89 @@
     els.btnFit.disabled = !hasSource
     els.btnZoomIn.disabled = !hasSource
     els.btnZoomOut.disabled = !hasSource
+
+    updateProfileUi(state.settings)
+    simDirty = true
+    if (currentView === '3d') scheduleSimModelUpdate()
   }
+
+  // ---------------------------------------------------------------------
+  // 3D simulator integration
+  // ---------------------------------------------------------------------
+
+  function scheduleSimModelUpdate () {
+    if (simTimer) window.clearTimeout(simTimer)
+    simTimer = window.setTimeout(function () {
+      simTimer = null
+      updateSimModel()
+    }, 80)
+  }
+
+  function updateSimModel () {
+    if (!sim) return
+    const state = latestState || converter.getState()
+    sim.setModel({
+      gcode: state.gcode,
+      stats: state.stats,
+      settings: state.settings,
+      referencePolylines: converter.getReferencePolylines()
+    })
+    simDirty = false
+  }
+
+  function switchView (mode) {
+    if (mode !== '3d') mode = '2d'
+    currentView = mode
+    const is3d = mode === '3d'
+
+    els.tab2d.classList.toggle('active', !is3d)
+    els.tab3d.classList.toggle('active', is3d)
+    els.tab2d.setAttribute('aria-selected', String(!is3d))
+    els.tab3d.setAttribute('aria-selected', String(is3d))
+    els.view2d.classList.toggle('hidden', is3d)
+    els.view3d.classList.toggle('hidden', !is3d)
+    els.viewInfo.textContent = is3d
+      ? 'Drag: orbit · Right-drag / Shift: pan · Wheel: zoom'
+      : 'Pan: drag · Zoom: wheel'
+
+    if (is3d) {
+      if (!sim) {
+        showToast('3D simulator is unavailable.', 'error')
+        return
+      }
+      if (!simInitialized) {
+        simInitialized = sim.init()
+        if (!simInitialized) {
+          showToast('3D simulator could not start (WebGL unavailable).', 'error')
+          return
+        }
+      }
+      sim.setActive(true)
+      if (simDirty) updateSimModel()
+      window.requestAnimationFrame(function () {
+        if (currentView === '3d') sim.resize()
+      })
+    } else {
+      if (sim) sim.setActive(false)
+      window.requestAnimationFrame(function () {
+        if (currentView === '2d') converter.resize()
+      })
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // File & export actions
+  // ---------------------------------------------------------------------
 
   function loadSvgContent (svgText, name) {
     try {
       converter.loadSvgText(svgText, name)
-      if (name) showToast('Loaded ' + name, 'success')
+      const state = converter.getState()
+      if (state.warnings && state.warnings.length) {
+        showToast('Loaded ' + (name || 'SVG') + '. Note: ' + state.warnings.join(' '), 'warning')
+      } else if (name) {
+        showToast('Loaded ' + name, 'success')
+      }
     } catch (err) {
       console.error(err)
       showToast(err && err.message ? err.message : String(err), 'error')
@@ -274,9 +662,14 @@
   function resetSettings () {
     const defaults = converter.resetSettings()
     setInputValues(defaults)
+    updateProfileUi(defaults)
     scheduleSettingsSave(defaults)
     showToast('Settings reset to defaults.')
   }
+
+  // ---------------------------------------------------------------------
+  // Event binding
+  // ---------------------------------------------------------------------
 
   function bindControls () {
     els.btnOpen.addEventListener('click', openSvgViaDialog)
@@ -292,6 +685,21 @@
     els.btnZoomIn.addEventListener('click', function () { converter.zoomIn() })
     els.btnZoomOut.addEventListener('click', function () { converter.zoomOut() })
 
+    els.tab2d.addEventListener('click', function () { switchView('2d') })
+    els.tab3d.addEventListener('click', function () { switchView('3d') })
+
+    els.knifeProfile.addEventListener('change', function () {
+      applyProfile(els.knifeProfile.value, true)
+    })
+    els.btnSaveProfile.addEventListener('click', saveProfile)
+    els.btnRevertProfile.addEventListener('click', revertProfile)
+    els.btnDeleteProfile.addEventListener('click', deleteProfile)
+    els.btnCalibSvg.addEventListener('click', loadCalibrationPattern)
+    els.btnApplyCalib.addEventListener('click', applyCalibrationRadius)
+    els.calibRadius.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') applyCalibrationRadius()
+    })
+
     const inputs = document.querySelectorAll('[data-setting]')
     inputs.forEach(function (input) {
       if (input.type === 'checkbox') {
@@ -306,6 +714,18 @@
           }
         })
       }
+    })
+
+    // Space toggles 3D playback when the simulator tab is active and the
+    // user is not typing in a field.
+    window.addEventListener('keydown', function (e) {
+      if (e.code !== 'Space' || currentView !== '3d' || !sim) return
+      const tag = (e.target && e.target.tagName || '').toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return
+      e.preventDefault()
+      const state = sim.getState()
+      if (state.playing) sim.pause()
+      else sim.play()
     })
 
     // Drag & drop
@@ -350,18 +770,18 @@
       reader.readAsText(svgFile)
     })
 
-    // Resize canvas with the window
+    // Resize active canvas with the window.
     maps.resizeObserver = new ResizeObserver(function () {
       if (resizeRaf) cancelAnimationFrame(resizeRaf)
       resizeRaf = requestAnimationFrame(function () {
         resizeRaf = null
-        converter.resize()
+        if (currentView === '2d') converter.resize()
+        else if (simInitialized) sim.resize()
       })
     })
     maps.resizeObserver.observe(els.canvasArea)
+    maps.resizeObserver.observe(els.threeArea)
   }
-
-  const maps = { resizeObserver: null }
 
   function bindMenuAndIpc () {
     if (!api) return
@@ -372,6 +792,9 @@
         case 'export-svg': exportSvg(); break
         case 'fit-view': converter.fitToView(); break
         case 'reset-settings': resetSettings(); break
+        case 'view-2d': switchView('2d'); break
+        case 'view-3d': switchView('3d'); break
+        case 'load-calibration': loadCalibrationPattern(); break
       }
     })
     api.onFileOpen(function (data) {
@@ -383,8 +806,18 @@
     cacheElements()
     bindMenuAndIpc()
 
+    if (api && api.getAppInfo) {
+      api.getAppInfo().then(function (info) {
+        const badge = document.getElementById('appVersion')
+        if (badge && info && info.version) badge.textContent = 'v' + info.version
+      }).catch(function () { /* ignore */ })
+    }
+
+    loadProfiles()
+    renderProfileSelect()
+
     const stored = loadStoredSettings()
-    const initialSettings = converter.applySettings ? Object.assign({}, converter.DEFAULT_SETTINGS, stored) : converter.DEFAULT_SETTINGS
+    const initialSettings = Object.assign({}, converter.DEFAULT_SETTINGS, stored)
     setInputValues(initialSettings)
 
     converter.init({
@@ -398,6 +831,7 @@
     const applied = converter.applySettings(initialSettings)
     setInputValues(applied)
     updateUiFromState(converter.getState())
+    updateProfileUi(applied)
     bindControls()
   }
 

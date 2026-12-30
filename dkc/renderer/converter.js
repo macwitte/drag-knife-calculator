@@ -15,6 +15,8 @@
     curve_quality: 0.5,
     angle_threshold: 0.5,
     material_thickness: 0.5,
+    blade_width: 0.6,
+    blade_length: 24,
     show_original: true
   }
 
@@ -28,7 +30,9 @@
     precision: { min: 0.01, max: 50 },
     curve_quality: { min: 0, max: 180 },
     angle_threshold: { min: 0, max: 180 },
-    material_thickness: { min: 0, max: 1000 }
+    material_thickness: { min: 0, max: 1000 },
+    blade_width: { min: 0.1, max: 20 },
+    blade_length: { min: 1, max: 200 }
   }
 
   let paperReady = false
@@ -39,13 +43,17 @@
   let settings = Object.assign({}, DEFAULT_SETTINGS)
   let source = null // { materialWidth, materialHeight, paths: normalized unmirrored geometries, fileName }
   let fileName = ''
+  let warnings = []
 
   let backgroundLayer = null
+  let gridLayer = null
+  let originLayer = null
   let ghostLayer = null
   let pathLayer = null
   let arcLayer = null
 
   let convertedPaths = []
+  let referencePolylines = []
   let materialShape = null
   let initialKnifePosition = null
   let initialKnifeTangent = null
@@ -131,15 +139,135 @@
     return getSettings()
   }
 
+  // Convert CSS/SVG length attributes to millimetres. Unitless lengths are
+  // CSS pixels (96 dpi) per the SVG specification.
+  const UNIT_TO_MM = {
+    mm: 1,
+    cm: 10,
+    in: 25.4,
+    pt: 25.4 / 72,
+    pc: 25.4 / 6,
+    px: 25.4 / 96,
+    m: 1000
+  }
+
+  function parseSvgLength (raw) {
+    if (raw == null) return null
+    const text = String(raw).trim()
+    if (!text || /%$/.test(text)) return null
+    const match = text.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*([a-zA-Z]*)$/)
+    if (!match) return null
+    const value = parseFloat(match[1])
+    if (!Number.isFinite(value)) return null
+    const unit = (match[2] || '').toLowerCase()
+    if (!unit) {
+      const mm = value * UNIT_TO_MM.px
+      return { mm: mm, px: value }
+    }
+    if (!(unit in UNIT_TO_MM)) return null
+    const mm = value * UNIT_TO_MM[unit]
+    return { mm: mm, px: mm / UNIT_TO_MM.px }
+  }
+
+  function formatSvgMm (value) {
+    return String(Math.round(value * 100000) / 100000)
+  }
+
+  // Paper.js parses width/height as raw numbers and ignores SVG units. Rewrite
+  // the root <svg> size so the imported geometry is always in millimetres and
+  // respects the SVG viewBox / preserveAspectRatio rules.
+  function normalizeSvgForImport (svgText) {
+    const result = { svg: svgText, warnings: [] }
+    let doc = null
+    try {
+      doc = new DOMParser().parseFromString(svgText, 'image/svg+xml')
+    } catch (err) {
+      return result
+    }
+    const root = doc && doc.documentElement
+    if (!root || root.nodeName.toLowerCase() !== 'svg') return result
+    if (doc.getElementsByTagName('parsererror').length) return result
+
+    if (root.getElementsByTagName('text').length) {
+      result.warnings.push('Text elements are ignored; convert text to outlines/paths before cutting.')
+    }
+    if (root.getElementsByTagName('image').length || root.getElementsByTagName('foreignObject').length) {
+      result.warnings.push('Raster images are ignored; only vector paths are converted.')
+    }
+
+    const widthLen = parseSvgLength(root.getAttribute('width'))
+    const heightLen = parseSvgLength(root.getAttribute('height'))
+    if ((widthLen && !(widthLen.mm > 0)) || (heightLen && !(heightLen.mm > 0))) {
+      return finishNormalize(doc, result)
+    }
+    let vb = null
+    const vbRaw = root.getAttribute('viewBox')
+    if (vbRaw) {
+      const nums = vbRaw.trim().split(/[\s,]+/).map(Number)
+      if (nums.length === 4 && nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0) {
+        vb = { x: nums[0], y: nums[1], w: nums[2], h: nums[3] }
+      }
+    }
+
+    if (vb) {
+      if (!widthLen && !heightLen) return finishNormalize(doc, result)
+      let wMm = widthLen ? widthLen.mm : null
+      let hMm = heightLen ? heightLen.mm : null
+      if (wMm == null && hMm != null) wMm = hMm * (vb.w / vb.h)
+      if (hMm == null && wMm != null) hMm = wMm * (vb.h / vb.w)
+
+      const par = root.getAttribute('preserveAspectRatio') || 'xMidYMid meet'
+      if (!/^\s*none\b/i.test(par)) {
+        const slice = /\bslice\b/i.test(par)
+        const sx = wMm / vb.w
+        const sy = hMm / vb.h
+        const scale = slice ? Math.max(sx, sy) : Math.min(sx, sy)
+        wMm = vb.w * scale
+        hMm = vb.h * scale
+      }
+      root.setAttribute('width', formatSvgMm(wMm))
+      root.setAttribute('height', formatSvgMm(hMm))
+      return finishNormalize(doc, result)
+    }
+
+    // No viewBox: user units are CSS pixels. Introduce an equivalent viewBox
+    // in px so Paper.js scales the geometry to real millimetres.
+    if (!widthLen && !heightLen) return finishNormalize(doc, result)
+    let wPx = widthLen ? widthLen.px : null
+    let hPx = heightLen ? heightLen.px : null
+    if (wPx == null && hPx != null) wPx = hPx
+    if (hPx == null && wPx != null) hPx = wPx
+    if (!(wPx > 0) || !(hPx > 0)) return finishNormalize(doc, result)
+    const wMm = wPx * UNIT_TO_MM.px
+    const hMm = hPx * UNIT_TO_MM.px
+    root.setAttribute('viewBox', '0 0 ' + formatSvgMm(wPx) + ' ' + formatSvgMm(hPx))
+    root.setAttribute('width', formatSvgMm(wMm))
+    root.setAttribute('height', formatSvgMm(hMm))
+    root.setAttribute('preserveAspectRatio', 'none')
+    return finishNormalize(doc, result)
+  }
+
+  function finishNormalize (doc, result) {
+    try {
+      result.svg = new XMLSerializer().serializeToString(doc)
+    } catch (err) {
+      // Keep the original SVG text if serialization fails.
+    }
+    return result
+  }
+
   function loadSvgText (svgText, name) {
     if (!paperReady) throw new Error('Converter is not initialized')
     if (typeof svgText !== 'string' || !svgText.trim()) {
       throw new Error('The SVG file is empty.')
     }
 
+    const prepared = normalizeSvgForImport(svgText)
+    warnings = prepared.warnings
+
     let imported = null
     try {
-      imported = project.importSVG(svgText, { expandShapes: true, insert: false })
+      imported = project.importSVG(prepared.svg, { expandShapes: true, insert: false })
     } catch (err) {
       throw new Error('Could not parse SVG: ' + (err && err.message ? err.message : err))
     }
@@ -201,12 +329,14 @@
   function clearSource () {
     source = null
     fileName = ''
+    warnings = []
     convertedPaths = []
     gcode = ''
     stats = emptyStats()
     if (paperReady) {
       project.clear()
-      backgroundLayer = ghostLayer = pathLayer = arcLayer = null
+      backgroundLayer = gridLayer = originLayer = ghostLayer = pathLayer = arcLayer = null
+      referencePolylines = []
       paper.view.update()
     }
     emitChange()
@@ -367,6 +497,29 @@
     return { closed: !!geom.closed, segments: segments }
   }
 
+  function geometryToPolyline (geom, maxStep) {
+    const path = geometryToPaperPath(geom)
+    const points = []
+    if (!path.curves || !path.curves.length) {
+      for (let i = 0; i < geom.segments.length; i++) {
+        points.push([geom.segments[i].point[0], geom.segments[i].point[1]])
+      }
+      return points
+    }
+    const step = maxStep || 0.75
+    for (let i = 0; i < path.curves.length; i++) {
+      const curve = path.curves[i]
+      const linear = curve.segment1.handleOut.isZero() && curve.segment2.handleIn.isZero()
+      const count = linear ? 1 : Math.min(80, Math.max(6, Math.ceil(curve.length / step)))
+      const startAt = i === 0 ? 0 : 1
+      for (let k = startAt; k <= count; k++) {
+        const loc = curve.getLocationAtTime(k / count)
+        points.push([loc.point.x, loc.point.y])
+      }
+    }
+    return points
+  }
+
   function borderGeometry (width, height) {
     return {
       closed: true,
@@ -396,6 +549,14 @@
     backgroundLayer.name = 'background'
     project.addLayer(backgroundLayer)
 
+    gridLayer = new paper.Layer()
+    gridLayer.name = 'grid'
+    project.addLayer(gridLayer)
+
+    originLayer = new paper.Layer()
+    originLayer.name = 'origin'
+    project.addLayer(originLayer)
+
     ghostLayer = new paper.Layer()
     ghostLayer.name = 'original'
     project.addLayer(ghostLayer)
@@ -408,7 +569,7 @@
     arcLayer.name = 'arcs'
     project.addLayer(arcLayer)
 
-    // --- background: material sheet, grid and origin marker -------------
+    // --- background: material sheet --------------------------------------
     const matRect = new paper.Path.Rectangle({
       rectangle: new paper.Rectangle(0, 0, W, H),
       fillColor: '#ffffff',
@@ -419,7 +580,7 @@
     materialShape = matRect
     backgroundLayer.addChild(matRect)
 
-    // Subtle 10 mm or adaptive grid clipped visually to the sheet by bounds.
+    // Subtle adaptive grid clipped visually to the sheet by bounds.
     const gridStep = W > 600 || H > 600 ? 50 : (W > 200 || H > 200 ? 20 : 10)
     const gridColor = new paper.Color(0.58, 0.64, 0.72, 0.35)
     for (let gx = gridStep; gx < W - 1e-6; gx += gridStep) {
@@ -430,7 +591,7 @@
         strokeWidth: 0.25,
         insert: false
       })
-      backgroundLayer.addChild(line)
+      gridLayer.addChild(line)
     }
     for (let gy = gridStep; gy < H - 1e-6; gy += gridStep) {
       const line = new paper.Path.Line({
@@ -440,7 +601,7 @@
         strokeWidth: 0.25,
         insert: false
       })
-      backgroundLayer.addChild(line)
+      gridLayer.addChild(line)
     }
 
     const originSize = Math.max(Math.min(W, H) * 0.025, 1.5)
@@ -451,13 +612,16 @@
       strokeWidth: 0.35,
       insert: false
     })
-    backgroundLayer.addChild(origin)
+    originLayer.addChild(origin)
 
-    // --- original artwork ghost -----------------------------------------
+    // --- original artwork ghost + reference polylines for 3D simulation --
     let basePaths = source.paths
     if (settings.mirror) {
       basePaths = basePaths.map(function (g) { return mirrorGeometry(g, W) })
     }
+    referencePolylines = basePaths.map(function (geom) {
+      return geometryToPolyline(geom, 0.75)
+    })
     if (settings.show_original) {
       basePaths.forEach(function (geom) {
         const p = geometryToPaperPath(geom)
@@ -632,35 +796,49 @@
 
     let cnt = 0
     let lastLoc = null
+
+    function addSample (loc) {
+      const tan = loc.tangent
+      const pt = loc.point
+      const tanSc = tan.multiply(settings.knife_size)
+      const ptNew = pt.add(tanSc)
+
+      if (lastLoc !== null && Math.abs(lastLoc.tangent.angle - loc.tangent.angle) < settings.curve_quality) {
+        if (cnt === 1) {
+          p.lineTo(ptNew)
+          p.curves[p.curves.length - 1].tan_sc = tanSc
+        } else {
+          p.segments[p.segments.length - 1].point = ptNew
+        }
+      } else {
+        if (p.segments.length === 0) {
+          p.moveTo(ptNew)
+        } else {
+          p.lineTo(ptNew)
+          p.curves[p.curves.length - 1].tan_sc = tanSc
+        }
+        lastLoc = loc
+      }
+      cnt++
+    }
+
     for (let i = 0; i < path.curves.length; i++) {
       const curve = path.curves[i]
       const len = curve.length
-      const delta = 1.0 / (len / settings.precision)
-
-      for (let ofs = 0; ofs < 1 - delta; ofs += delta) {
-        const loc = curve.getLocationAtTime(ofs)
-        const tan = loc.tangent
-        const pt = loc.point
-        const tanSc = tan.multiply(settings.knife_size)
-        const ptNew = pt.add(tanSc)
-
-        if (lastLoc !== null && Math.abs(lastLoc.tangent.angle - loc.tangent.angle) < settings.curve_quality) {
-          if (cnt === 1) {
-            p.lineTo(ptNew)
-            p.curves[p.curves.length - 1].tan_sc = tanSc
-          } else {
-            p.segments[p.segments.length - 1].point = ptNew
-          }
+      if (!(len > 1e-9)) {
+        // Degenerate curve: still contribute its start point.
+        addSample(curve.getLocationAtTime(0))
+      } else {
+        const delta = settings.precision / len
+        if (delta >= 1) {
+          // Curve shorter than the sampling precision: keep at least one
+          // sample so small features are not silently dropped.
+          addSample(curve.getLocationAtTime(0))
         } else {
-          if (cnt === 0 && ofs === 0) {
-            p.moveTo(ptNew)
-          } else {
-            p.lineTo(ptNew)
-            p.curves[p.curves.length - 1].tan_sc = tanSc
+          for (let ofs = 0; ofs < 1 - delta; ofs += delta) {
+            addSample(curve.getLocationAtTime(ofs))
           }
-          lastLoc = loc
         }
-        cnt++
       }
 
       // Add a rotation circle between consecutive curves of a path.
@@ -834,8 +1012,16 @@
   // G-code generation
   // ---------------------------------------------------------------------
 
+  function fmtNumber (value) {
+    let n = Number(value)
+    if (!Number.isFinite(n)) n = 0
+    let s = n.toFixed(3)
+    if (s === '-0.000') s = '0.000'
+    return s
+  }
+
   function createGcodeNumber (token, value) {
-    return token + Number(value).toFixed(3)
+    return token + fmtNumber(value)
   }
 
   function createGcodeLinenumber (value) {
@@ -917,6 +1103,12 @@
           out.push(createGcodeZDown(settings.cut_depth))
           needFeed = true
         } else {
+          if (isFirst) {
+            out.push(createGcodeGoto(curve.point1))
+            out.push(createGcodeZDown(settings.cut_depth))
+            needFeed = true
+            isFirst = false
+          }
           out.push(createGcodeLine(curve, needFeed))
           needFeed = false
         }
@@ -966,6 +1158,10 @@
     val += '( for Mach3 )\r\n'
     val += '( Material Size)\r\n'
     val += '( ' + createGcodeNumber('X=', width) + ', ' + createGcodeNumber('Y=', height) + ', ' + createGcodeNumber('Z=', settings.material_thickness) + ')\r\n'
+    val += '( Knife Offset: ' + fmtNumber(settings.knife_size) + ' mm, Blade: ' + fmtNumber(settings.blade_width) + ' x ' + fmtNumber(settings.blade_length) + ' mm)\r\n'
+    val += '( Feed XY: ' + settings.feed_rate.toFixed(1) + ', Feed Z: ' + settings.feed_rate_z.toFixed(1) + ')\r\n'
+    val += '( Depths - Move: ' + fmtNumber(settings.mov_depth) + ', Rotation: ' + fmtNumber(settings.rot_depth) + ', Cut: ' + fmtNumber(settings.cut_depth) + ')\r\n'
+    val += '( Path - Precision: ' + fmtNumber(settings.precision) + ' mm, Curve Quality: ' + fmtNumber(settings.curve_quality) + ' deg, Angle Threshold: ' + fmtNumber(settings.angle_threshold) + ' deg)\r\n'
 
     let number = 100
     let lastGcode = null
@@ -1106,45 +1302,58 @@
         stats: stats,
         settings: getSettings(),
         fileName: fileName,
-        hasSource: !!source
+        hasSource: !!source,
+        warnings: warnings.slice()
       })
     }
   }
 
+  function svgPathData (path, height) {
+    const curves = path.curves
+    if (!curves || !curves.length) return ''
+    function sx (x) { return fmtNumber(x) }
+    function sy (y) { return fmtNumber(height - y) }
+    let d = ''
+    const first = curves[0].segment1.point
+    d += 'M' + sx(first.x) + ',' + sy(first.y)
+    for (let i = 0; i < curves.length; i++) {
+      const curve = curves[i]
+      const p1 = curve.segment1
+      const p2 = curve.segment2
+      const c1 = p1.point.add(p1.handleOut)
+      const c2 = p2.point.add(p2.handleIn)
+      if (p1.handleOut.isZero() && p2.handleIn.isZero()) {
+        d += 'L' + sx(p2.point.x) + ',' + sy(p2.point.y)
+      } else {
+        d += 'C' + sx(c1.x) + ',' + sy(c1.y) + ' ' +
+          sx(c2.x) + ',' + sy(c2.y) + ' ' +
+          sx(p2.point.x) + ',' + sy(p2.point.y)
+      }
+    }
+    if (path.closed) d += 'Z'
+    return d
+  }
+
   function exportSvgText () {
     if (!paperReady || !source) return ''
-    const scalePoint = new paper.Point(0, 0)
-    const scaleFac = 96 / 25.4
-    const scaleFacInv = 25.4 / 96
-
-    const bgVis = backgroundLayer ? backgroundLayer.visible : false
-    const ghostVis = ghostLayer ? ghostLayer.visible : false
-    const pathVis = pathLayer ? pathLayer.visible : false
-    const arcVis = arcLayer ? arcLayer.visible : false
-
-    try {
-      if (ghostLayer) ghostLayer.visible = false
-      if (backgroundLayer) backgroundLayer.visible = true
-      if (pathLayer) pathLayer.visible = true
-      if (arcLayer) arcLayer.visible = true
-
-      // Convert from mm / mathematical Y-up to SVG pixels Y-down.
-      const exportLayers = [backgroundLayer, pathLayer, arcLayer].filter(Boolean)
-      exportLayers.forEach(function (layer) {
-        layer.scale(scaleFac, -scaleFac, scalePoint)
-      })
-      const svg = project.exportSVG({ asString: true, bounds: 'content' })
-      exportLayers.forEach(function (layer) {
-        layer.scale(scaleFacInv, -scaleFacInv, scalePoint)
-      })
-      return svg || ''
-    } finally {
-      if (backgroundLayer) backgroundLayer.visible = bgVis
-      if (ghostLayer) ghostLayer.visible = ghostVis
-      if (pathLayer) pathLayer.visible = pathVis
-      if (arcLayer) arcLayer.visible = arcVis
-      paper.view.update()
+    const W = source.materialWidth
+    const H = source.materialHeight
+    let svg = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    svg += '<svg xmlns="http://www.w3.org/2000/svg" width="' + fmtNumber(W) + 'mm" height="' + fmtNumber(H) + 'mm" viewBox="0 0 ' + fmtNumber(W) + ' ' + fmtNumber(H) + '">\n'
+    svg += '  <rect x="0" y="0" width="' + fmtNumber(W) + '" height="' + fmtNumber(H) + '" fill="#ffffff" stroke="#94a3b8" stroke-width="0.2"/>\n'
+    svg += '  <g fill="none" stroke="#000000" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round">\n'
+    for (let i = 0; i < convertedPaths.length; i++) {
+      const d = svgPathData(convertedPaths[i], H)
+      if (d) svg += '    <path d="' + d + '"/>\n'
     }
+    svg += '  </g>\n</svg>\n'
+    return svg
+  }
+
+  function getReferencePolylines () {
+    return referencePolylines.map(function (line) {
+      return line.map(function (p) { return [p[0], p[1]] })
+    })
   }
 
   function defaultBaseName (fallback) {
@@ -1174,6 +1383,7 @@
     zoomIn: function () { zoomBy(1.2) },
     zoomOut: function () { zoomBy(1 / 1.2) },
     exportSvgText: exportSvgText,
+    getReferencePolylines: getReferencePolylines,
     defaultGcodeFileName: defaultGcodeFileName,
     defaultSvgFileName: defaultSvgFileName,
     getState: function () {
@@ -1182,7 +1392,8 @@
         stats: stats,
         settings: getSettings(),
         fileName: fileName,
-        hasSource: !!source
+        hasSource: !!source,
+        warnings: warnings.slice()
       }
     }
   }

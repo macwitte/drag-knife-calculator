@@ -12,15 +12,126 @@ It is based on the `eval/` Drag Knife Path Converter prototype and adds:
   start-point selection, corner rotation arcs and G2/G3 arc output
 - All converter settings:
   - Knife offset, XY and Z feed rates
+  - Blade width and blade length (used by the 3D knife model)
   - Move, rotation and cut depth
   - Material thickness (G-code header comment)
   - Precision, curve quality, angle threshold
   - Mirror X, cut material border, show artwork overlay
+- Knife profile manager with built-in presets and custom profiles
+  - Fine Detail (0.25 mm), Standard (0.35 mm), Deep Cut (0.50 mm),
+    Heavy Duty (0.80 mm)
+  - Save, revert and delete custom profiles; profiles persist between launches
+  - Modified built-in presets can be saved as a new custom profile or reverted
+- Calibration workflow
+  - Built-in 120 mm calibration pattern (sheet border, square, circle, diamond,
+    star) to verify scale, over/under-cut and corner swivel
+  - Corner-radius calibration: enter the measured corner radius from a test cut
+    to set the knife offset; save the result as a custom profile
+- 2D Toolpath / 3D Cut Simulator views
+  - 2D view: adaptive pan/zoom canvas with artwork overlay and rotation arcs
+  - 3D view: Three.js simulation on the material sheet with a trailing-blade
+    knife model driven by the configured knife parameters
+  - Shows both paths at once with distinct colours: the programmed pivot path
+    (cyan), corner swivel arcs (orange), lifted rapids (grey, dashed) and the
+    final blade-tip cut trail (green, drawn on top of the pivot path)
+  - Physically modelled free-swivelling tangential blade: machine Z is mapped
+    with the material top at `Z = Material Thickness` and the bottom at `Z = 0`.
+    The blade only turns while its tip is pressed into the material; in the air
+    (rapids, retracts, or swivel arcs above the material) its heading stays
+    frozen. Valid corner swivel arcs take place slightly inside the material at
+    the configured Rotation Depth.
+  - Blade orientation is solved instead of guessed: for every engaged move the
+    simulator intersects the circle of radius *Knife Offset* around the pivot
+    with the real artwork/border cut line. A candidate is valid only when the
+    blade heading (tip to pivot) points forward along the contour tangent at
+    the tip; this rejects the wrong branch even when a large knife offset
+    (several mm) makes the offset pivot path loop at tight curves. One target
+    contour is chosen for the whole cut run (an artwork path or the sheet
+    border) by scoring the complete run, so the blade cannot jump to a nearby
+    or overlapping path. The tip therefore stays on the correct cut line even
+    at full Cut Depth, on curves, and where the artwork lies on the sheet
+    border. During a corner swivel arc (pivot orbiting the corner) the tip
+    stays pinned on the corner while the blade turns.
+  - The material sheet is slightly translucent and a bright ring mirrors the
+    blade-tip XY on the sheet surface, so the tip on the cut line stays visible
+    when it is at the bottom of the cut.
+  - A thin orange vertical drop line runs from the cutter/pivot centre down to
+    the material plane and ends in the pivot ring, showing exactly where the
+    programmed cutter XY is on the sheet.
+  - Knife model with an amber heading arrow so its rotation/swivel is clearly
+    visible; **Follow Knife** zooms in and tracks the knife during playback
+  - Swivel arcs play in slow motion so the blade rotation can be seen at
+    normal playback speed
+  - A warning appears in the 3D view if Rotation Depth or Cut Depth is at or
+    above the material top, because the blade cannot swivel or cut in the air
+  - Play/pause, restart, timeline scrub and 0.25x-10x speed controls
+  - Orbit (drag), pan (right-drag / Shift-drag), zoom (wheel), Follow Knife
+    and Reset View
+  - HUD showing state, pivot X/Y/Z, blade tip X/Y/Z and blade heading
 - G-code output with proper XY feed-rate restoration after Z moves
+- Unit-aware SVG import: `mm`, `cm`, `in`, `pt`, `pc` and `px` root sizes,
+  viewBox and preserveAspectRatio handling; warning for ignored text or images
 - Copy G-code, save G-code (`.tap`, `.nc`, `.gcode`, `.txt`)
-- Export generated toolpath as SVG
+- Export generated toolpath as clean SVG in millimetres
 - Settings persistence between launches
 - Windows NSIS installer configuration (x64)
+
+## Knife profiles and calibration
+
+Open the **Knife Profile** card in the left sidebar to choose a preset, adjust
+the numbers under **Knife & Machine**, then:
+
+- **Save** stores changes to a custom profile (built-in presets are duplicated
+  as a new custom profile, so the presets always stay available).
+- **Revert** restores the selected profile's stored values.
+- **Delete** removes the selected custom profile.
+
+To calibrate the knife offset:
+
+1. Click **Load Calibration Pattern** (or use **View > Load Calibration Pattern**).
+2. Cut the pattern at your usual feeds and depths.
+3. Measure the radius left at a sharp outside/inside corner of the 60 mm square.
+4. Open **Corner-radius calibration**, enter the measured radius in millimetres
+   and click **Apply**. This sets **Knife Offset** to the measured value.
+5. Save the calibrated setup as a custom profile.
+
+The G-code XY coordinates are the pivot (knife-holder) positions, offset ahead
+of the contour by the knife offset along the travel direction. The actual blade
+tip trails behind the pivot by the same distance. G2/G3 corner swivel arcs are
+centred on the contour corner, and the 3D simulator reproduces this trailing
+kinematics so you can check corners, swivel arcs and the final cut trail before
+cutting. The simulator finds the blade angle by searching the contour for the
+point exactly one knife offset from the pivot (the trailing solution), so the
+tip follows the cut line through straight cuts, curves and corners. During a
+corner swivel arc the tip stays on the corner while the pivot orbits it.
+
+A tangential drag knife has no motor to rotate the blade: it is a free
+trailing caster. It can only swivel while the tip is in contact with the
+material, pushed sideways by the drag of the cut. In this app's coordinate
+convention the top of the material is `Z = Material Thickness` and `Z = 0` is
+the cut-depth reference (the bottom of a through-cut). **Rotation Depth** must
+therefore stay below **Material Thickness** (the default 0.5 mm sheet uses
+0.3-0.45 mm), so the blade remains slightly embedded while the head orbits a
+corner. When the blade is lifted above the material for a rapid move, or when
+Rotation Depth is at/above the material top, the simulator keeps the heading
+frozen and shows a warning.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+O` | Open SVG |
+| `Ctrl+S` | Save G-code |
+| `Ctrl+Shift+S` | Export toolpath SVG |
+| `Ctrl+1` | 2D Toolpath view |
+| `Ctrl+2` | 3D Cut Simulator view |
+| `Space` | Play/pause the 3D simulator (when the 3D view is active) |
+| `Ctrl+0` | Fit drawing to window (2D view) |
+| `Ctrl+R` | Reset settings to defaults |
+
+In the 2D toolbar you can also zoom with the **−** / **+** buttons or the mouse
+wheel, and pan by dragging.
+
 
 ## Run from source
 
@@ -63,8 +174,11 @@ dkc/
     styles.css            Dark desktop UI theme
     app.js                UI bindings, file handling, settings persistence
     converter.js          Paper.js drag-knife path + G-code engine
+    simulator3d.js        Three.js 3D cut simulator and trailing-blade kinematics
   assets/
     paper-full.js         Paper.js library
+    three.min.js          Three.js library (MIT)
+    THREE-LICENSE.txt     Three.js license
     icon.png              Window/application icon
     sample-rectangle.svg  Sample artwork
   build/

@@ -20,7 +20,7 @@
         </div>
         <div class="brand-text">
           <h1>Drag Knife Calculator</h1>
-          <span>SVG artwork to Mach3 drag-knife G-code</span>
+          <span>SVG artwork to Mach3 drag-knife G-code <small id="appVersion" class="version-badge"></small></span>
         </div>
       </div>
 
@@ -61,14 +61,54 @@
           </div>
         </section>
 
+        <section class="card profile-card">
+          <div class="card-head">
+            <h2>Knife Profile</h2>
+            <span id="profileStatus" class="badge">Standard</span>
+          </div>
+          <div class="profile-row">
+            <select id="knifeProfile" title="Select a saved drag-knife configuration"></select>
+          </div>
+          <div class="profile-actions">
+            <button id="btnSaveProfile" class="btn btn-small" title="Save the current knife parameters to this profile">Save</button>
+            <button id="btnRevertProfile" class="btn btn-small btn-ghost" title="Revert to the values stored in this profile">Revert</button>
+            <button id="btnDeleteProfile" class="btn btn-small btn-ghost" title="Delete this custom profile">Delete</button>
+          </div>
+          <p id="profileSummary" class="profile-summary">Offset 0.35 mm · blade 0.6 × 24 mm · rotate at 0.40 mm</p>
+
+          <button id="btnCalibSvg" class="btn btn-small btn-block" title="Load a calibration test pattern (60 mm square, circle, diamond, star)">Load Calibration Pattern</button>
+
+          <details class="calib-details" id="calibDetails">
+            <summary>Corner-radius calibration</summary>
+            <p>Cut the calibration pattern with your current knife offset, then measure the rounded corner radius of the 60&nbsp;mm square. Enter that radius to update the knife offset.</p>
+            <div class="calib-row">
+              <div class="input-wrap"><input id="calibRadius" type="number" step="0.01" min="0.01" placeholder="0.35"><span>mm</span></div>
+              <button id="btnApplyCalib" class="btn btn-small btn-primary">Apply</button>
+            </div>
+            <p class="calib-note">Tip: start with a 0.5&nbsp;mm offset if the exact value is unknown. The measured rounding radius equals the pivot-to-tip distance.</p>
+          </details>
+        </section>
+
         <section class="card">
           <div class="card-head">
-            <h2>Machine &amp; Knife</h2>
+            <h2>Knife &amp; Machine</h2>
           </div>
 
           <div class="field">
             <label for="knife_size">Knife Offset</label>
             <div class="input-wrap"><input id="knife_size" data-setting="knife_size" type="number" step="0.01" min="0.01"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="blade_width">Blade Width</label>
+            <div class="input-wrap"><input id="blade_width" data-setting="blade_width" type="number" step="0.05" min="0.1"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="blade_length">Blade Length</label>
+            <div class="input-wrap"><input id="blade_length" data-setting="blade_length" type="number" step="0.5" min="1"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="rot_depth">Rotation Depth</label>
+            <div class="input-wrap"><input id="rot_depth" data-setting="rot_depth" type="number" step="0.01"><span>mm</span></div>
           </div>
           <div class="field">
             <label for="feed_rate">Feed Rate XY</label>
@@ -83,10 +123,6 @@
             <div class="input-wrap"><input id="mov_depth" data-setting="mov_depth" type="number" step="0.1" min="0"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="rot_depth">Rotation Depth</label>
-            <div class="input-wrap"><input id="rot_depth" data-setting="rot_depth" type="number" step="0.01"><span>mm</span></div>
-          </div>
-          <div class="field">
             <label for="cut_depth">Cut Depth</label>
             <div class="input-wrap"><input id="cut_depth" data-setting="cut_depth" type="number" step="0.01"><span>mm</span></div>
           </div>
@@ -94,6 +130,7 @@
             <label for="material_thickness">Material Thickness</label>
             <div class="input-wrap"><input id="material_thickness" data-setting="material_thickness" type="number" step="0.1" min="0"><span>mm</span></div>
           </div>
+          <p class="settings-hint">Machine Z: material top = Material Thickness, bottom = 0. Rotation Depth is the Z height used while swivelling at corners; keep it below Material Thickness so the blade stays in the material.</p>
         </section>
 
         <section class="card">
@@ -145,36 +182,88 @@
       </aside>
 
       <section class="content">
-        <div class="canvas-pane">
-          <div class="pane-toolbar">
-            <div class="legend">
-              <span><i class="swatch swatch-material"></i>Material</span>
-              <span><i class="swatch swatch-art"></i>Artwork</span>
-              <span><i class="swatch swatch-path"></i>Knife path</span>
-              <span><i class="swatch swatch-arc"></i>Rotation arc</span>
+        <div class="view-pane">
+          <div class="view-tabs">
+            <div class="tab-group" role="tablist" aria-label="View mode">
+              <button id="tab2d" class="view-tab active" role="tab" aria-selected="true" title="2D toolpath preview (Ctrl+1)">2D Toolpath</button>
+              <button id="tab3d" class="view-tab" role="tab" aria-selected="false" title="3D cut simulator (Ctrl+2)">3D Cut Simulator</button>
             </div>
-            <div class="toolbar-actions">
-              <button id="btnZoomOut" class="icon-btn" title="Zoom out">−</button>
-              <button id="btnFit" class="icon-btn" title="Fit to window (Ctrl+0)">Fit</button>
-              <button id="btnZoomIn" class="icon-btn" title="Zoom in">+</button>
+            <div id="viewInfo" class="view-info">Pan: drag · Zoom: wheel</div>
+          </div>
+
+          <div id="view2d" class="view-panel">
+            <div class="pane-toolbar">
+              <div class="legend">
+                <span><i class="swatch swatch-material"></i>Material</span>
+                <span><i class="swatch swatch-art"></i>Artwork</span>
+                <span><i class="swatch swatch-path"></i>Knife path</span>
+                <span><i class="swatch swatch-arc"></i>Rotation arc</span>
+              </div>
+              <div class="toolbar-actions">
+                <button id="btnZoomOut" class="icon-btn" title="Zoom out">−</button>
+                <button id="btnFit" class="icon-btn" title="Fit to window (Ctrl+0)">Fit</button>
+                <button id="btnZoomIn" class="icon-btn" title="Zoom in">+</button>
+              </div>
+            </div>
+            <div id="canvasArea" class="canvas-area">
+              <canvas id="canvas"></canvas>
+              <div id="emptyState" class="empty-state">
+                <div class="empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 64 64" width="56" height="56">
+                    <rect x="5" y="5" width="54" height="54" rx="12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/>
+                    <path d="M17 45 L27 20 L34 20 L26 38 L40 34 L47 21" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="26" cy="38" r="3.5" fill="#f97316"/>
+                  </svg>
+                </div>
+                <h3>No drawing loaded</h3>
+                <p>Open an SVG file or drop one anywhere in the window to calculate a drag-knife toolpath.</p>
+                <button id="btnOpenEmpty" class="btn btn-primary">Open SVG</button>
+              </div>
+              <div id="dropOverlay" class="drop-overlay">
+                <div>Drop SVG to convert</div>
+              </div>
             </div>
           </div>
-          <div id="canvasArea" class="canvas-area">
-            <canvas id="canvas"></canvas>
-            <div id="emptyState" class="empty-state">
-              <div class="empty-icon" aria-hidden="true">
-                <svg viewBox="0 0 64 64" width="56" height="56">
-                  <rect x="5" y="5" width="54" height="54" rx="12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/>
-                  <path d="M17 45 L27 20 L34 20 L26 38 L40 34 L47 21" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                  <circle cx="26" cy="38" r="3.5" fill="#f97316"/>
-                </svg>
+
+          <div id="view3d" class="view-panel hidden">
+            <div class="pane-toolbar sim-toolbar">
+              <div class="legend">
+                <span><i class="swatch swatch-cut"></i>Final cut path (blade tip)</span>
+                <span><i class="swatch swatch-pivot"></i>Pivot path (cutter)</span>
+                <span><i class="swatch swatch-swivel"></i>Swivel arc</span>
+                <span><i class="swatch swatch-rapid"></i>Rapid (lifted)</span>
+                <span><i class="swatch swatch-sim-art"></i>Artwork</span>
               </div>
-              <h3>No drawing loaded</h3>
-              <p>Open an SVG file or drop one anywhere in the window to calculate a drag-knife toolpath.</p>
-              <button id="btnOpenEmpty" class="btn btn-primary">Open SVG</button>
+              <div class="toolbar-actions">
+                <button id="simFollow" class="icon-btn" title="Follow and zoom on the knife (shows its rotation)" aria-pressed="false">Follow Knife</button>
+                <button id="simViewReset" class="icon-btn" title="Reset 3D camera and stop following the knife">Reset View</button>
+              </div>
             </div>
-            <div id="dropOverlay" class="drop-overlay">
-              <div>Drop SVG to convert</div>
+            <div id="threeArea" class="three-area">
+              <canvas id="simCanvas"></canvas>
+              <div id="simEmpty" class="empty-state">Load an SVG to run the 3D cut simulation.</div>
+              <div class="sim-hud" aria-live="off">
+                <div class="hud-row"><span>State</span><strong id="simHudMode">—</strong></div>
+                <div class="hud-row"><span>Pivot X / Y / Z</span><strong id="simHudPos">—</strong></div>
+                <div class="hud-row"><span>Blade tip X / Y / Z</span><strong id="simHudTip">—</strong></div>
+                <div class="hud-row"><span>Blade heading</span><strong id="simHudHeading">—</strong></div>
+                <div class="hud-note">Pivot path = programmed XY; the orange ring and vertical drop line show the pivot centre on the material plane. Final cut path = blade tip trail (pivot - knife offset along heading). The blade only swivels while its tip is in the material; swivel arcs play in slow motion.</div>
+              </div>
+              <div id="simWarning" class="sim-warning hidden" role="status"></div>
+              <div class="sim-controls">
+                <button id="simPlay" class="btn btn-primary btn-small">▶ Play</button>
+                <button id="simRestart" class="btn btn-small" title="Restart simulation">↺</button>
+                <input id="simSlider" type="range" min="0" max="1000" value="0" step="1" title="Simulation position">
+                <span id="simTime" class="sim-time">0:00 / 0:00</span>
+                <select id="simSpeed" class="sim-speed" title="Simulation speed">
+                  <option value="0.25">0.25×</option>
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="2">2×</option>
+                  <option value="5">5×</option>
+                  <option value="10">10×</option>
+                </select>
+              </div>
             </div>
           </div>
         </div>
@@ -197,8 +286,10 @@
   </div>
   <div id="toast" class="toast"></div>
 
+  <script src="../assets/three.min.js"></script>
   <script src="../assets/paper-full.js"></script>
   <script src="converter.js"></script>
+  <script src="simulator3d.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
