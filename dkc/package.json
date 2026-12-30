@@ -1,0 +1,58 @@
+{
+  "name": "drag-knife-calculator",
+  "productName": "Drag Knife Calculator",
+  "version": "1.0.0",
+  "description": "Convert SVG artwork into Mach3 drag-knife G-code with preview, settings and export.",
+  "main": "main.js",
+  "author": "Markus Witte",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "25.1.0",
+    "electron-builder": "23.6.0"
+  },
+  "build": {
+    "appId": "com.mwi.drag-knife-calculator",
+    "productName": "Drag Knife Calculator",
+    "artifactName": "Drag-Knife-Calculator-Setup-${version}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Drag Knife Calculator",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "Drag-Knife-Calculator-Setup-${version}.${ext}"
+    }
+  }
+}

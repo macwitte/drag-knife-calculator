@@ -3,6 +3,8 @@ const THREE = require('three')
 const paper = require('paper')
 const fs = require('fs')
 
+const lineReader = require('line-reader')
+
 const {GLTFExporter}  = require('../three/examples/js/exporters/GLTFExporter')
 const {Utils, AssetUtils, PointUtils}  = require('./shared/utils')
 
@@ -35,7 +37,69 @@ let updateInfoListener = null;
 let zoomModelToScreen = true;
 
 const createSceneGraph = function(dataModel, scaleFactor){
+
   
+  let strData = fs.readFileSync(__dirname + "//sample.txt" );
+
+  let headMovementGroup = new THREE.Group();
+
+  lineReader.eachLine(__dirname + "//sample.txt", function(text, last) {
+    
+    //"text" is equal to the contents of the text file Test.txt
+
+    //parse line
+
+    //commands
+
+    let jsonCommand = jsonize(text);
+
+    //remove all whitespaces
+    let line = text.replaceAll(/\s/,"");
+    if(line.length==0){
+      console.log("Empty line");
+    } else {
+      let char = line.at(0);
+      switch(char){
+        case '(' : console.log("Comment:" + text); break;
+        case ')' : break;
+        case 'N' : 
+
+        break;
+        default:
+          console.log("Unknown command: " + text);
+      }
+
+    }
+
+
+    if(text.match(/(.*)/)) {
+      console.log("Comment:" + text);
+    } else {
+      let token = text.split(/[A-Za-z]/);
+
+    }
+    
+    
+
+    
+
+
+    //https://threejs.org/docs/#api/en/extras/curves/CubicBezierCurve3
+    //https://machmotion.com/documentation/Software/Mach3/Mach3%20G-Code%20Manual.pdf
+    //curve = convertToCurve(text)
+
+
+    //headMovementGroup.add(curve);
+  });
+
+  //scene.add(headMovementGroup)
+  //scene.add(head)
+  //scene.add(dragknifeTipPath)
+
+
+
+
+  //-------------
   let model = dataModel.getModel();
   let textureCache = dataModel.getTextureCache();
 
@@ -113,6 +177,63 @@ const createSceneGraph = function(dataModel, scaleFactor){
     });
   }); 
       
+}
+
+const jsonize = function(str){
+  
+  if(str===null || str.length==0){
+    return [];
+  }
+
+  let resultArray = [];
+
+   let c = [
+    { "cmd":"G1", "args": {"X":1.5, "Y":5.6} },
+    { "cmd":"()", "args": "text" },
+    { "cmd":"%",  "args": "text" },
+    { "cmd":"//", "args": "text" },
+    { "cmd":"N",  "args": "160" }
+  ];
+
+  
+  let cmd = null;
+  
+  for(let idx=0;idx<str.length;idx++){
+    let char = str[idx];
+    switch(char){
+      case ' ' : break;
+      case 'N' : idx = parse_N(idx, str, (obj)=>{ resultArray.push(obj) }); break;
+      case 'G' : idx = parse_G(idx, str, (obj)=>{ resultArray.push(obj) }); break;
+      case '%' : idx = parse_C(idx, str, (obj)=>{ resultArray.push(obj) }); break;
+      case '/' : idx = parse_C(idx, str, (obj)=>{ resultArray.push(obj) }); break;
+      case '(' : idx = parse_C(idx, str, (obj)=>{ resultArray.push(obj) }); break;
+      default:
+        console.log("Unknown character: " + char + " at line: " + str + " at index: " + idx);
+    }
+  }
+
+}
+
+const parse_N = function(idx_from, str, fn){
+  let cmd = { "cmd":"N",  "args": "" };
+
+  for(let idx=idx_from;idx<str.length;idx++){
+    let char = str[idx];
+    if(char===" ")continue;
+    if(char.matches(/[0-9]/)){
+      cmd.args += char;
+    }
+    break;
+  }
+
+  fn(cmd);
+  return idx;
+}
+
+const parse_G = function(idx_from, str, fn){
+}
+
+const parse_C = function(idx_from, str, fn){
 }
 
 const zoomToScreen = function(){

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>Drag Knife Calculator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="32" height="32">
+            <rect x="1" y="1" width="46" height="46" rx="11" fill="#0f172a" stroke="#263750" stroke-width="2"/>
+            <path d="M11 34 L21 12 L27 12 L20 29 L31 26 L37 15" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="20" cy="29" r="3.2" fill="#f97316" stroke="#fff7ed" stroke-width="1.2"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Drag Knife Calculator</h1>
+          <span>SVG artwork to Mach3 drag-knife G-code</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnOpen" class="btn btn-primary" title="Open an SVG file (Ctrl+O)">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H3V7zm0 4h18l-1.5 7.5A2 2 0 0 1 17.5 20h-11a2 2 0 0 1-2-1.5L3 11z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          Open SVG
+        </button>
+        <button id="btnExportSvg" class="btn" title="Export the generated toolpath as SVG">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Export SVG
+        </button>
+        <button id="btnSaveGcode" class="btn" title="Save generated G-code (Ctrl+S)">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 4h11l3 3v13H5V4zm3 0v5h7V4M8 20v-6h8v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          Save G-code
+        </button>
+        <button id="btnCopy" class="btn" title="Copy G-code to clipboard">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          Copy
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <section class="card file-card">
+          <div class="card-head">
+            <h2>Source File</h2>
+            <span id="fileBadge" class="badge">No file</span>
+          </div>
+          <button id="dropZone" class="drop-zone" type="button" title="Open SVG or drop a file here">
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="dropZoneLabel">Drop an SVG here or click to browse</span>
+          </button>
+          <div class="file-meta">
+            <div><span>Material</span><strong id="materialDims">—</strong></div>
+            <div><span>Format</span><strong>mm</strong></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Machine &amp; Knife</h2>
+          </div>
+
+          <div class="field">
+            <label for="knife_size">Knife Offset</label>
+            <div class="input-wrap"><input id="knife_size" data-setting="knife_size" type="number" step="0.01" min="0.01"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="feed_rate">Feed Rate XY</label>
+            <div class="input-wrap"><input id="feed_rate" data-setting="feed_rate" type="number" step="10" min="1"><span>mm/m</span></div>
+          </div>
+          <div class="field">
+            <label for="feed_rate_z">Feed Rate Z</label>
+            <div class="input-wrap"><input id="feed_rate_z" data-setting="feed_rate_z" type="number" step="10" min="1"><span>mm/m</span></div>
+          </div>
+          <div class="field">
+            <label for="mov_depth">Move Depth</label>
+            <div class="input-wrap"><input id="mov_depth" data-setting="mov_depth" type="number" step="0.1" min="0"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="rot_depth">Rotation Depth</label>
+            <div class="input-wrap"><input id="rot_depth" data-setting="rot_depth" type="number" step="0.01"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="cut_depth">Cut Depth</label>
+            <div class="input-wrap"><input id="cut_depth" data-setting="cut_depth" type="number" step="0.01"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="material_thickness">Material Thickness</label>
+            <div class="input-wrap"><input id="material_thickness" data-setting="material_thickness" type="number" step="0.1" min="0"><span>mm</span></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Toolpath &amp; Quality</h2>
+          </div>
+
+          <div class="field">
+            <label for="precision">Precision</label>
+            <div class="input-wrap"><input id="precision" data-setting="precision" type="number" step="0.01" min="0.01"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="curve_quality">Curve Quality</label>
+            <div class="input-wrap"><input id="curve_quality" data-setting="curve_quality" type="number" step="0.1" min="0"><span>deg</span></div>
+          </div>
+          <div class="field">
+            <label for="angle_threshold">Angle Threshold</label>
+            <div class="input-wrap"><input id="angle_threshold" data-setting="angle_threshold" type="number" step="0.1" min="0"><span>deg</span></div>
+          </div>
+
+          <label class="toggle-row" for="mirror">
+            <span><strong>Mirror X</strong><small>Flip artwork horizontally</small></span>
+            <input id="mirror" data-setting="mirror" type="checkbox">
+            <span class="switch"></span>
+          </label>
+          <label class="toggle-row" for="cut_border">
+            <span><strong>Cut Border</strong><small>Outline the material sheet</small></span>
+            <input id="cut_border" data-setting="cut_border" type="checkbox">
+            <span class="switch"></span>
+          </label>
+          <label class="toggle-row" for="show_original">
+            <span><strong>Show Artwork</strong><small>Overlay source paths</small></span>
+            <input id="show_original" data-setting="show_original" type="checkbox">
+            <span class="switch"></span>
+          </label>
+
+          <button id="btnReset" class="btn btn-ghost btn-block">Reset Settings</button>
+        </section>
+
+        <section class="card stats-card">
+          <div class="card-head"><h2>Output</h2></div>
+          <div class="stats-grid">
+            <div class="stat"><span>Paths</span><strong id="statPaths">0</strong></div>
+            <div class="stat"><span>G-code lines</span><strong id="statLines">0</strong></div>
+            <div class="stat"><span>Toolpath</span><strong id="statLength">0 mm</strong></div>
+            <div class="stat"><span>Est. cut time</span><strong id="statTime">0:00</strong></div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="content">
+        <div class="canvas-pane">
+          <div class="pane-toolbar">
+            <div class="legend">
+              <span><i class="swatch swatch-material"></i>Material</span>
+              <span><i class="swatch swatch-art"></i>Artwork</span>
+              <span><i class="swatch swatch-path"></i>Knife path</span>
+              <span><i class="swatch swatch-arc"></i>Rotation arc</span>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btnZoomOut" class="icon-btn" title="Zoom out">−</button>
+              <button id="btnFit" class="icon-btn" title="Fit to window (Ctrl+0)">Fit</button>
+              <button id="btnZoomIn" class="icon-btn" title="Zoom in">+</button>
+            </div>
+          </div>
+          <div id="canvasArea" class="canvas-area">
+            <canvas id="canvas"></canvas>
+            <div id="emptyState" class="empty-state">
+              <div class="empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64" width="56" height="56">
+                  <rect x="5" y="5" width="54" height="54" rx="12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/>
+                  <path d="M17 45 L27 20 L34 20 L26 38 L40 34 L47 21" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="26" cy="38" r="3.5" fill="#f97316"/>
+                </svg>
+              </div>
+              <h3>No drawing loaded</h3>
+              <p>Open an SVG file or drop one anywhere in the window to calculate a drag-knife toolpath.</p>
+              <button id="btnOpenEmpty" class="btn btn-primary">Open SVG</button>
+            </div>
+            <div id="dropOverlay" class="drop-overlay">
+              <div>Drop SVG to convert</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="gcode-pane">
+          <div class="pane-toolbar">
+            <div class="pane-title">
+              <h2>G-code Output</h2>
+              <span id="gcodeHint" class="muted">Mach3 · absolute mm</span>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btnCopySmall" class="btn btn-small">Copy</button>
+              <button id="btnSaveSmall" class="btn btn-small">Save .tap</button>
+            </div>
+          </div>
+          <textarea id="gcodeText" spellcheck="false" readonly placeholder="G-code will appear here after an SVG is loaded…"></textarea>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script src="../assets/paper-full.js"></script>
+  <script src="converter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

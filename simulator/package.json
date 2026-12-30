@@ -58,6 +58,7 @@
     "electron-json-storage": "^4.6.0",
     "flatten-svg": "^0.3.0",
     "jquery": "^3.7.0",
+    "line-reader": "^0.4.0",
     "localStorage": "^1.0.3",
     "menubar": "^5.1.0",
     "moment": "^2.17.1",
