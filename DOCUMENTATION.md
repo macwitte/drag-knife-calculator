@@ -1,6 +1,6 @@
 # Drag Knife Calculator — Full Documentation
 
-**Version:** 1.2.9  
+**Version:** 1.3.1  
 **Application:** Drag Knife Calculator  
 **Platform:** Windows 10/11 (x64), Electron 25  
 **Project root:** `C:\dev\projects\dragknife-simulator`
@@ -156,7 +156,7 @@ together in the project root. It does not require an internet connection.
 Run the generated installer, for example:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.2.9.exe
+dist\Drag-Knife-Calculator-Setup-1.3.1.exe
 ```
 
 The NSIS installer is per-user, allows choosing the installation directory and
@@ -200,10 +200,10 @@ dist\Drag-Knife-Calculator-Setup-<version>.exe.blockmap
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
-At version 1.2.9 the installer is:
+At version 1.3.1 the installer is:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.2.9.exe
+dist\Drag-Knife-Calculator-Setup-1.3.1.exe
 ```
 
 The packaging configuration is in `package.json` (`build` section). The build
@@ -237,7 +237,7 @@ A bundled sample is available at `assets\sample-rectangle.svg`.
 - **Export SVG** — save the compensated toolpath as a clean SVG in millimetres.
 - **Save G-code** — save the generated G-code (`.tap`, `.nc`, `.gcode`, `.txt`).
 - **Copy** — copy the generated G-code to the clipboard.
-- A version badge appears beside the subtitle, for example `v1.2.9`.
+- A version badge appears beside the subtitle, for example `v1.3.1`.
 
 ### Left sidebar
 
@@ -473,9 +473,15 @@ show through the tool body, but remains visible below it.
 
 ### Camera and playback controls
 
-- **Orbit**: drag in the 3D view.
+- **Orbit**: drag in the 3D view; rotates around the current camera target
+  (initially the material centre, or the knife position while Follow Knife
+  is active, or the point chosen by zoom-to-pointer).
+- **Orbit around cutter**: press and drag with the middle mouse button (press
+  the scroll wheel). The rotation pivot moves to the current cutter/nozzle
+  pivot point on the material plane, keeping the current view unchanged at
+  the moment of the press.
 - **Pan**: right-drag or Shift-drag.
-- **Zoom**: mouse wheel.
+- **Zoom**: mouse wheel; zooms towards the point under the mouse pointer.
 - **Follow Knife**: toggle button; zooms in and tracks the knife during
   playback. The button remains active until toggled off or Reset View is used.
 - **Reset View**: resets the camera and stops following.
@@ -829,6 +835,12 @@ fixes to the drag-knife physics and 3D simulator.
 - **1.2.8** — Thinned the orange pivot ring and yellow tip ring.
 - **1.2.9** — Fixed stale heading on Z retracts/lifts after solved cuts so the
   tip stays pinned at corners; final 3D simulator polish.
+- **1.3.0** — 3D mouse-wheel zoom now targets the point under the cursor;
+  Ctrl+R resets settings without reloading; numeric field conversion is
+  debounced; file I/O is asynchronous; removed debug-only APIs and dead marker
+  code.
+- **1.3.1** — Middle mouse button drag (scroll-wheel press) sets the 3D orbit
+  pivot to the current cutter nozzle pivot point on the material plane.
 
 ---
 

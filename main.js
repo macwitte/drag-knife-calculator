@@ -18,8 +18,8 @@ function findSvgArgument (argv) {
   return null
 }
 
-function readSvgFile (filePath) {
-  const content = fs.readFileSync(filePath, 'utf8')
+async function readSvgFile (filePath) {
+  const content = await fs.promises.readFile(filePath, 'utf8')
   return {
     filePath,
     fileName: path.basename(filePath),
@@ -27,11 +27,12 @@ function readSvgFile (filePath) {
   }
 }
 
-function sendFileOpen (filePath) {
-  if (!mainWindow || mainWindow.isDestroyed()) return
+async function sendFileOpen (filePath) {
   try {
-    const data = readSvgFile(filePath)
-    mainWindow.webContents.send('file-open', data)
+    const data = await readSvgFile(filePath)
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('file-open', data)
+    }
   } catch (err) {
     dialog.showErrorBox('Could not open SVG', String(err.message || err))
   }
@@ -150,13 +151,14 @@ function buildMenu () {
         },
         {
           label: 'Reset Settings to Defaults',
+          accelerator: 'CmdOrCtrl+R',
           click: () => sendMenuAction('reset-settings')
         },
         { type: 'separator' },
         { role: 'toggleDevTools' },
         {
           role: 'reload',
-          accelerator: 'CmdOrCtrl+R'
+          accelerator: 'F5'
         }
       ]
     },
@@ -193,7 +195,7 @@ ipcMain.handle('open-svg-dialog', async () => {
     return { canceled: true }
   }
   try {
-    return Object.assign({ canceled: false }, readSvgFile(result.filePaths[0]))
+    return Object.assign({ canceled: false }, await readSvgFile(result.filePaths[0]))
   } catch (err) {
     return { canceled: false, error: String(err.message || err) }
   }
@@ -212,7 +214,7 @@ ipcMain.handle('save-gcode', async (event, payload) => {
   })
   if (result.canceled || !result.filePath) return { canceled: true }
   try {
-    fs.writeFileSync(result.filePath, payload.content, 'utf8')
+    await fs.promises.writeFile(result.filePath, payload.content, 'utf8')
     return { canceled: false, filePath: result.filePath }
   } catch (err) {
     return { canceled: false, error: String(err.message || err) }
@@ -232,7 +234,7 @@ ipcMain.handle('save-svg', async (event, payload) => {
   })
   if (result.canceled || !result.filePath) return { canceled: true }
   try {
-    fs.writeFileSync(result.filePath, payload.content, 'utf8')
+    await fs.promises.writeFile(result.filePath, payload.content, 'utf8')
     return { canceled: false, filePath: result.filePath }
   } catch (err) {
     return { canceled: false, error: String(err.message || err) }

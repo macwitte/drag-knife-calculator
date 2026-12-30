@@ -47,6 +47,8 @@
   let settingsSaveTimer = null
   let resizeRaf = null
   let dragDepth = 0
+  let pendingInput = null
+  let pendingInputTimer = null
 
   // Profiles
   let customProfiles = []
@@ -146,6 +148,26 @@
     if (syncInput) syncInputsFromSettings(applied)
     updateProfileUi(applied)
     scheduleSettingsSave(applied)
+  }
+
+  function cancelPendingInput () {
+    if (pendingInputTimer) window.clearTimeout(pendingInputTimer)
+    pendingInputTimer = null
+    pendingInput = null
+  }
+
+  // Typing in a numeric field should not trigger a full Paper.js rebuild on
+  // every keystroke. Apply after a short pause; commit immediately on blur or
+  // Enter.
+  function schedulePartialFromInput (input) {
+    pendingInput = input
+    if (pendingInputTimer) window.clearTimeout(pendingInputTimer)
+    pendingInputTimer = window.setTimeout(function () {
+      pendingInputTimer = null
+      const target = pendingInput
+      pendingInput = null
+      if (target) applyPartialFromInput(target, false)
+    }, 180)
   }
 
   function scheduleSettingsSave (settings) {
@@ -280,6 +302,7 @@
   function applyProfile (id, announce) {
     const profile = getProfileById(id)
     if (!profile) return null
+    cancelPendingInput()
     selectedProfileId = id
     persistProfiles()
     const applied = converter.applySettings(Object.assign({}, profile.settings))
@@ -326,6 +349,7 @@
   function revertProfile () {
     const profile = getProfileById(selectedProfileId)
     if (!profile) return
+    cancelPendingInput()
     const applied = converter.applySettings(Object.assign({}, profile.settings))
     setInputValues(applied)
     updateProfileUi(applied)
@@ -397,11 +421,11 @@
       showToast('Enter a measured radius greater than 0 mm.', 'error')
       return
     }
+    cancelPendingInput()
     const applied = converter.applySettings({ knife_size: value })
     setInputValues(applied)
     updateProfileUi(applied)
     scheduleSettingsSave(applied)
-    if (els.profileSummary) updateProfileUi(applied)
     showToast('Knife offset set to ' + Number(applied.knife_size).toFixed(3) + ' mm.', 'success')
   }
 
@@ -520,7 +544,7 @@
     els.view2d.classList.toggle('hidden', is3d)
     els.view3d.classList.toggle('hidden', !is3d)
     els.viewInfo.textContent = is3d
-      ? 'Drag: orbit · Right-drag / Shift: pan · Wheel: zoom'
+      ? 'Drag: orbit · Middle-drag: orbit cutter · Right-drag / Shift: pan · Wheel: zoom to pointer'
       : 'Pan: drag · Zoom: wheel'
 
     if (is3d) {
@@ -660,6 +684,7 @@
   }
 
   function resetSettings () {
+    cancelPendingInput()
     const defaults = converter.resetSettings()
     setInputValues(defaults)
     updateProfileUi(defaults)
@@ -705,10 +730,14 @@
       if (input.type === 'checkbox') {
         input.addEventListener('change', function () { applyPartialFromInput(input, false) })
       } else {
-        input.addEventListener('input', function () { applyPartialFromInput(input, false) })
-        input.addEventListener('change', function () { applyPartialFromInput(input, true) })
+        input.addEventListener('input', function () { schedulePartialFromInput(input) })
+        input.addEventListener('change', function () {
+          cancelPendingInput()
+          applyPartialFromInput(input, true)
+        })
         input.addEventListener('keydown', function (e) {
           if (e.key === 'Enter') {
+            cancelPendingInput()
             applyPartialFromInput(input, true)
             input.blur()
           }

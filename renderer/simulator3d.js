@@ -70,7 +70,6 @@
   let savedCamera = null
 
   let knifeGroup = null
-  let tipMarker = null
   let pivotRing = null
   let pivotDropLine = null
   let tipSurfaceMarker = null
@@ -200,6 +199,31 @@
     }
   }
 
+  // Current cutter/nozzle pivot position projected on the material plane.
+  function currentCutterPivot () {
+    const planeY = 0.02
+    if (currentSnapshot && Number.isFinite(currentSnapshot.x) && Number.isFinite(currentSnapshot.y)) {
+      return new THREE.Vector3(currentSnapshot.x, planeY, -currentSnapshot.y)
+    }
+    return cameraState.target.clone()
+  }
+
+  // Move the orbit centre to the cutter nozzle pivot without changing the
+  // current camera view. Subsequent orbit drags then rotate around the cutter.
+  function setOrbitCentreToCutter () {
+    if (!camera) return
+    const point = currentCutterPivot()
+    const camPos = camera.position.clone()
+    const offset = camPos.sub(point)
+    const dist = Math.max(offset.length(), 0.001)
+    cameraState.target.copy(point)
+    cameraState.dist = Math.max(2, Math.min(20000, dist))
+    cameraState.pitch = Math.max(0.06, Math.min(Math.PI / 2 - 0.02, Math.asin(Math.max(-1, Math.min(1, offset.y / dist)))))
+    cameraState.yaw = Math.atan2(offset.x, offset.z)
+    applyCamera()
+    if (!playing) render()
+  }
+
   function bindOrbitEvents () {
     if (!canvas) return
     let dragging = false
@@ -208,9 +232,22 @@
     let lastY = 0
 
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault() })
+    canvas.addEventListener('mousedown', function (e) {
+      // Stop Chromium's middle-click autoscroll when using the wheel button
+      // as the "orbit around cutter" gesture.
+      if (e.button === 1) e.preventDefault()
+    })
+    canvas.addEventListener('auxclick', function (e) {
+      if (e.button === 1) e.preventDefault()
+    })
     canvas.addEventListener('pointerdown', function (e) {
       dragging = true
-      panning = e.button === 2 || e.shiftKey
+      const orbitCutter = e.button === 1
+      panning = !orbitCutter && (e.button === 2 || e.shiftKey)
+      if (orbitCutter) {
+        e.preventDefault()
+        setOrbitCentreToCutter()
+      }
       lastX = e.clientX
       lastY = e.clientY
       canvas.setPointerCapture(e.pointerId)
@@ -246,8 +283,36 @@
     canvas.addEventListener('pointercancel', endPointer)
     canvas.addEventListener('wheel', function (e) {
       e.preventDefault()
-      const factor = Math.exp(e.deltaY * 0.0012)
-      cameraState.dist = Math.max(2, Math.min(20000, cameraState.dist * factor))
+      const delta = e.deltaMode === 1 ? e.deltaY * 16 : (e.deltaMode === 2 ? e.deltaY * 320 : e.deltaY)
+      const factor = Math.max(0.5, Math.min(2, Math.exp(delta * 0.0012)))
+      const newDist = Math.max(2, Math.min(20000, cameraState.dist * factor))
+      const appliedFactor = newDist / cameraState.dist
+
+      if (!followKnife && camera) {
+        // Zoom towards the point under the mouse, not the screen centre.
+        // Scale the orbit target and distance together about the point where
+        // the mouse ray crosses the plane through the current target; that
+        // point then stays under the cursor while the camera moves closer.
+        const rect = canvas.getBoundingClientRect()
+        if (rect.width > 0 && rect.height > 0) {
+          const ndc = new THREE.Vector2(
+            ((e.clientX - rect.left) / rect.width) * 2 - 1,
+            -((e.clientY - rect.top) / rect.height) * 2 + 1
+          )
+          const raycaster = new THREE.Raycaster()
+          raycaster.setFromCamera(ndc, camera)
+          const viewDir = new THREE.Vector3()
+          camera.getWorldDirection(viewDir)
+          const zoomPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(viewDir, cameraState.target)
+          const point = new THREE.Vector3()
+          if (raycaster.ray.intersectPlane(zoomPlane, point)) {
+            const offset = cameraState.target.clone().sub(point).multiplyScalar(appliedFactor)
+            cameraState.target.copy(point.add(offset))
+          }
+        }
+      }
+
+      cameraState.dist = newDist
       applyCamera()
       if (!playing) render()
     }, { passive: false })
@@ -410,7 +475,6 @@
     trailEndTimes = []
     trailCount = 0
     knifeGroup = null
-    tipMarker = null
     pivotRing = null
     pivotDropLine = null
     tipSurfaceMarker = null
@@ -1714,9 +1778,6 @@
     play: play,
     pause: pause,
     fitCamera: fitCamera,
-    getState: getState,
-    getTrailDebug: function () {
-      return { data: trailData.slice(), endTimes: trailEndTimes.slice() }
-    }
+    getState: getState
   }
 })(window)

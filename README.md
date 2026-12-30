@@ -68,8 +68,9 @@ Features:
   - A warning appears in the 3D view if Rotation Depth or Cut Depth is at or
     above the material top, because the blade cannot swivel or cut in the air
   - Play/pause, restart, timeline scrub and 0.25x-10x speed controls
-  - Orbit (drag), pan (right-drag / Shift-drag), zoom (wheel), Follow Knife
-    and Reset View
+  - Orbit (drag), orbit around the current cutter pivot (middle-drag / press
+    the scroll wheel), pan (right-drag / Shift-drag), zoom towards the mouse
+    pointer (wheel), Follow Knife and Reset View
   - HUD showing state, pivot X/Y/Z, blade tip X/Y/Z and blade heading
 - G-code output with proper XY feed-rate restoration after Z moves
 - Unit-aware SVG import: `mm`, `cm`, `in`, `pt`, `pc` and `px` root sizes,
@@ -159,7 +160,7 @@ npm run dist:win
 Build output:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.2.9.exe
+dist\Drag-Knife-Calculator-Setup-1.3.1.exe
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
