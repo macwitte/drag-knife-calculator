@@ -8,6 +8,41 @@ See [DOCUMENTATION.md](DOCUMENTATION.md) for the full user and developer manual
 License details are in [LICENSE_INFORMATION.md](LICENSE_INFORMATION.md) and the
 CycloneDX SBOM is [sbom.cdx.json](sbom.cdx.json).
 
+## Screenshots
+
+### 2D Toolpath view
+
+![2D Toolpath view](docs/screenshots/2d-toolpath.png)
+
+The 2D view shows the artwork, the compensated knife path and the corner
+rotation arcs alongside the knife profile, machine settings and generated
+G-code.
+
+### 3D Cut Simulator
+
+![3D Cut Simulator overview](docs/screenshots/3d-overview.png)
+
+The 3D simulation shows the material sheet, the programmed pivot path and the
+final blade-tip cut trail together, colour-coded by movement type.
+
+### Follow Knife
+
+![Follow Knife swivel arc](docs/screenshots/3d-follow-knife.png)
+
+**Follow Knife** zooms in on the cutter during playback. The blade only swivels
+while its tip is in the material; corner arcs play in slow motion so the
+rotation around the corner is easy to inspect. The orange ring and vertical
+line show the pivot centre on the material plane, and the yellow ring marks
+the blade-tip XY.
+
+### Calibration pattern
+
+![Calibration pattern in 2D view](docs/screenshots/2d-calibration.png)
+
+The built-in 120 mm calibration pattern includes a sheet border, square,
+circle, diamond and star to verify scale, cut depth, tracking and corner
+swivel behaviour.
+
 Features:
 
 - Native Electron window, application menu and file dialogs
@@ -191,4 +226,5 @@ build/
 dist/                   Built Windows installer and unpacked app (generated)
 sbom.cdx.json           CycloneDX SBOM for runtime and build packages
 LICENSE_INFORMATION.md  License summary and full package license table
+docs/screenshots/       Application screenshots used in this README
 ```
