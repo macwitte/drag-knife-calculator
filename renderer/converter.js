@@ -2337,9 +2337,12 @@
             addSample(curve.getLocationAtTime(ofs))
           }
         }
-        // Ensure the end of the last curve is cut exactly (important for
-        // open paths and configured lead-outs).
-        if (i === path.curves.length - 1) {
+        // Ensure the end of the last curve is cut exactly on open paths
+        // (important for configured lead-ins/lead-outs). Closed paths must
+        // not sample their closure endpoint: Paper's closed-contour endpoint
+        // tangent wraps to the first edge and would append a chord back to
+        // the pivot start.
+        if (i === path.curves.length - 1 && !path.closed) {
           addSample(curve.getLocationAtTime(1))
         }
       }
