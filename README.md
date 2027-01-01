@@ -55,6 +55,16 @@ Features:
   - Reorder presets: **Inner First**, **Optimize Distance** and
     **Inner + Optimize** (contour containment plus rapid-travel optimization)
   - Manual path reordering with per-path move earlier/later controls
+  - **Reduce Swivel Arcs** option: chooses entry corners/edges (sampling
+    continuously along edges and curves on closed paths) and optimized cut
+    order using both rapid travel and between-path blade rotation cost,
+    including configured lead-in and lead-out start/end points and tangents
+  - Manual entry-point sliding on closed paths: slide the **Entry position**
+    slider in the Selected path panel or drag the numbered handle along the
+    path; **Auto** restores automatic entry selection
+  - Order-number handles show two direction arrows: violet for the effective
+    entry/start direction and teal for the exit/end direction (updated when
+    lead-in/lead-out is active)
   - Entry points chosen automatically from useful contour anchors/endpoints
     (corners, curve joins, open-path endpoints and reversed open paths) based
     on the previous cut position; open paths can be reversed when useful

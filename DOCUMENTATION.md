@@ -182,6 +182,25 @@ shading. Compound holes are rendered correctly.
 - **Inner + Optimize** keeps inner-before-outer containment constraints while
   also minimizing rapid travel.
 - **Default Order** restores the automatic default ordering.
+- **Reduce Swivel Arcs** (Cut Order card): when enabled, closed-path entry
+  anchors plus continuous samples along edges and curves and the optimize
+  ordering presets are scored using both rapid travel and the blade rotation
+  cost between the previous path end direction and the candidate start
+  direction. The calculation uses the **effective lead-in start
+  point/tangent and effective lead-out end point/tangent**, so extend and
+  on-line lead-ins/lead-outs are taken into account. This prefers a different
+  corner/edge or mid-curve entry whose tangent aligns with the preceding cut,
+  reducing large between-path swivel arcs.
+- **Manual entry sliding**: for a selected closed path, use the **Entry
+  position** slider in the Selected path panel or drag the numbered order
+  handle along the path in the 2D preview. This fixes the entry at the chosen
+  arc length; **Auto** clears the override and returns to automatic entry
+  selection. Manual entry offsets are stored in exported SVG project metadata.
+- **Direction arrows on handles**: each order-number handle shows two small
+  arrows — violet for the effective entry/start direction (**in**) and teal
+  for the effective exit/end direction (**out**). These show the actual
+  start/end tangents after lead-in/lead-out processing, which can differ from
+  each other.
 - The converter automatically selects a useful entry point for each path:
   closed contours start at the segment anchor/corner nearest the previous cut
   end, and open paths can start at either endpoint (reversing the path when
@@ -353,14 +372,19 @@ Contains all machine and knife settings. See [Settings Reference](#8-settings-re
 - **Default lead-in** and **Default lead-out** selectors: None, On line, Extend.
 - **Lead-in length** and **Lead-out length** in millimetres for the defaults.
 - **Selected path** panel (shown when an order number or path row is selected):
-  per-path **Lead-in** / **Lead-out** type overrides, per-path length
-  overrides, and the effective lead-in/lead-out summary.
+  **Entry position** slider + **Auto** reset for closed paths, per-path
+  **Lead-in** / **Lead-out** type overrides, per-path length overrides, and the
+  effective lead-in/lead-out summary.
 - **Show SVG Fills** toggle for translucent SVG fill shading in the 2D preview.
 
 #### Cut Order
 
+- **Reduce Swivel Arcs** toggle to include between-path blade rotation cost
+  when selecting entry edges and running optimize presets.
 - Clicking an order number in the 2D preview or a path row selects that path
-  for lead-out editing; lead-out tags show active lead-outs in the list.
+  for entry/lead-in/lead-out editing; dragging a closed path's order-number
+  handle slides its entry point along the path. Lead-out tags show active
+  lead-outs in the list.
 - **Show Order Numbers** toggle for entry-point labels in the 2D preview.
 - **Inner First**, **Optimize Distance**, **Inner + Optimize** and
   **Default Order** reorder presets.
@@ -404,6 +428,7 @@ Shows:
 | Cut Border | On | Add a rectangular border following the material sheet bounds. |
 | Show Artwork | On | Overlay the original artwork in the 2D preview. |
 | Show Order Numbers | On | Show cut-order numbers and entry-direction arrows in the 2D preview. |
+| Reduce Swivel Arcs | Off | Prefer entry corners/edges and order transitions that align the blade direction with the previous path (including configured lead-in/lead-out start and end tangents), trading some rapid distance for smaller swivel arcs. |
 | Show SVG Fills | On | Shade filled SVG objects in the 2D preview with their SVG fill colour at reduced opacity. |
 | Overcut Mode | None | Default lead-out type for paths: None, On line (closed paths only, follows path geometry) or Extend (straight end direction). Per-path overrides are set from the Selected path panel. |
 | Overcut Distance | 0.5 mm | Default lead-out length in millimetres. Per-path overrides can use a different length. |

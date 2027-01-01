@@ -207,6 +207,14 @@
               <strong id="selectedPathName">None</strong>
               <button id="btnClearSelectedPath" class="selected-clear" type="button" title="Clear path selection">×</button>
             </div>
+            <div id="entrySlideRow" class="entry-slide-row hidden">
+              <div class="entry-slide-head">
+                <label for="path_entry_offset">Entry position</label>
+                <span id="path_entry_offset_value">0.0 mm</span>
+                <button id="btnClearEntryOffset" class="btn btn-small btn-ghost" type="button" title="Return to automatic entry point">Auto</button>
+              </div>
+              <input id="path_entry_offset" type="range" min="0" max="100" step="0.1" value="0">
+            </div>
             <div class="field">
               <label for="path_leadout_type">Lead-out type</label>
               <select id="path_leadout_type" class="setting-select">
@@ -254,6 +262,12 @@
           <label class="toggle-row" for="show_order">
             <span><strong>Show Order Numbers</strong><small>Number each path at its entry point in 2D preview</small></span>
             <input id="show_order" data-setting="show_order" type="checkbox">
+            <span class="switch"></span>
+          </label>
+
+          <label class="toggle-row" for="reduce_swivel">
+            <span><strong>Reduce Swivel Arcs</strong><small>Choose entry edges to align blade direction between paths</small></span>
+            <input id="reduce_swivel" data-setting="reduce_swivel" type="checkbox">
             <span class="switch"></span>
           </label>
 

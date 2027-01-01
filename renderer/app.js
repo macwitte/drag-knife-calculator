@@ -49,6 +49,8 @@
   let dragDepth = 0
   let pendingInput = null
   let pendingInputTimer = null
+  let entryDrag = null
+  let entryDragRaf = 0
 
   // Profiles
   let customProfiles = []
@@ -80,6 +82,7 @@
       'btnToggleOrder', 'overcutBadge', 'overcut_mode', 'overcut_distance',
       'leadin_mode', 'leadin_distance', 'show_fills',
       'selectedPathPanel', 'selectedPathName', 'btnClearSelectedPath',
+      'entrySlideRow', 'path_entry_offset', 'path_entry_offset_value', 'btnClearEntryOffset',
       'path_leadout_type', 'path_leadout_length',
       'path_leadin_type', 'path_leadin_length', 'selectedPathHint',
       'tab2d', 'tab3d', 'view2d', 'view3d', 'viewInfo', 'threeArea'
@@ -575,6 +578,31 @@
         : ''
       els.path_leadin_length.placeholder = String(settings.leadin_distance)
     }
+    if (els.entrySlideRow) {
+      const closed = !!(item && item.closed)
+      els.entrySlideRow.classList.toggle('hidden', !closed)
+    }
+    if (els.path_entry_offset) {
+      const closed = !!(item && item.closed)
+      els.path_entry_offset.disabled = !closed
+      const len = item ? Math.max(Number(item.length) || 0, 0) : 0
+      els.path_entry_offset.max = String(len > 0 ? len : 1)
+      let value = 0
+      if (item) {
+        value = item.entryOffsetOverride !== null && item.entryOffsetOverride !== undefined
+          ? Number(item.entryOffsetOverride)
+          : (Number(item.entryArc) || 0)
+        if (Number.isFinite(len) && len > 0) value = ((value % len) + len) % len
+      }
+      els.path_entry_offset.value = String(value)
+      if (els.path_entry_offset_value) {
+        els.path_entry_offset_value.textContent = value.toFixed(1) + ' mm'
+      }
+      if (els.btnClearEntryOffset) {
+        els.btnClearEntryOffset.disabled = !closed || item.entryOffsetOverride === null ||
+          item.entryOffsetOverride === undefined
+      }
+    }
     if (els.selectedPathHint) {
       if (!item) {
         els.selectedPathHint.textContent = 'Click an order number or path row to edit its lead-in and lead-out.'
@@ -623,6 +651,26 @@
       return
     }
     converter.setPathLeadIn(selectedPathId, { length: value })
+  }
+
+  function finishEntryDrag () {
+    entryDrag = null
+    document.body.classList.remove('sliding-entry')
+    window.removeEventListener('pointermove', onEntryDragMove)
+    window.removeEventListener('pointerup', finishEntryDrag)
+    window.removeEventListener('pointercancel', finishEntryDrag)
+  }
+
+  function onEntryDragMove (e) {
+    if (!entryDrag) return
+    entryDrag.x = e.clientX
+    entryDrag.y = e.clientY
+    if (entryDragRaf) return
+    entryDragRaf = window.requestAnimationFrame(function () {
+      entryDragRaf = 0
+      if (!entryDrag) return
+      converter.slideEntryAtScreenPoint(entryDrag.id, entryDrag.x, entryDrag.y)
+    })
   }
 
   function applyOrderStrategy (strategy, label) {
@@ -1036,6 +1084,39 @@
         applySelectedPathLeadInLength()
         els.path_leadin_length.blur()
       }
+    })
+
+    els.path_entry_offset.addEventListener('input', function () {
+      if (!selectedPathId) return
+      const value = parseFloat(els.path_entry_offset.value)
+      if (!Number.isFinite(value)) return
+      converter.setPathEntryOffset(selectedPathId, value)
+    })
+    els.btnClearEntryOffset.addEventListener('click', function () {
+      if (!selectedPathId) return
+      converter.setPathEntryOffset(selectedPathId, null)
+    })
+
+    // Drag an order-number handle along its closed path to slide the entry.
+    els.canvasArea.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return
+      const target = e.target
+      const label = target && target.closest ? target.closest('.order-label') : null
+      if (!label) return
+      const id = label.dataset.pathId
+      if (!id) return
+      selectPath(id)
+      const item = latestState && latestState.order
+        ? latestState.order.find(function (entry) { return entry.id === id })
+        : null
+      if (!item || !item.closed) return
+      if (entryDrag) finishEntryDrag()
+      e.preventDefault()
+      entryDrag = { id: id, x: e.clientX, y: e.clientY }
+      document.body.classList.add('sliding-entry')
+      window.addEventListener('pointermove', onEntryDragMove)
+      window.addEventListener('pointerup', finishEntryDrag)
+      window.addEventListener('pointercancel', finishEntryDrag)
     })
 
     els.tab2d.addEventListener('click', function () { switchView('2d') })

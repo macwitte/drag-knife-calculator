@@ -20,6 +20,7 @@
     show_original: true,
     show_order: true,
     show_fills: true,
+    reduce_swivel: false,
     overcut_mode: 'none',
     overcut_distance: 0.5,
     leadin_mode: 'none',
@@ -90,6 +91,8 @@
   let orderLabelEls = []
   let pathLeadOutOverrides = {} // path id -> { type?: 'none'|'line'|'extend', length?: number }
   let pathLeadInOverrides = {} // path id -> { type?: 'none'|'line'|'extend', length?: number }
+  let pathEntryOffsets = {} // closed path id -> manual entry arc offset in mm
+  let currentEntryPaths = {}
   let solverPolylines = []
   let leadOverlayPolylines = { leadIns: [], leadOuts: [] }
   let onOrderLabelClick = null
@@ -347,6 +350,26 @@
     return list.length ? list : null
   }
 
+  function sanitizeEntryOffsets (raw) {
+    const out = {}
+    if (!raw || typeof raw !== 'object') return out
+    Object.keys(raw).forEach(function (id) {
+      const value = Number(raw[id])
+      if (Number.isFinite(value)) out[String(id)] = value
+    })
+    return out
+  }
+
+  function cloneEntryOffsets (raw) {
+    const out = {}
+    if (!raw || typeof raw !== 'object') return out
+    Object.keys(raw).forEach(function (id) {
+      const value = Number(raw[id])
+      if (Number.isFinite(value)) out[id] = value
+    })
+    return out
+  }
+
   function extractProjectMetadata (svgText) {
     if (!svgText || svgText.indexOf(PROJECT_METADATA_ID) < 0) return null
     try {
@@ -551,6 +574,8 @@
     orderInfo = []
     pathLeadOutOverrides = {}
     pathLeadInOverrides = {}
+    pathEntryOffsets = {}
+    currentEntryPaths = {}
     solverPolylines = []
     leadOverlayPolylines = { leadIns: [], leadOuts: [] }
     projectRestored = false
@@ -565,6 +590,7 @@
       }
       pathLeadOutOverrides = sanitizeLeadOverrideMap(projectMeta.pathLeadOutOverrides)
       pathLeadInOverrides = sanitizeLeadOverrideMap(projectMeta.pathLeadInOverrides)
+      pathEntryOffsets = sanitizeEntryOffsets(projectMeta.pathEntryOffsets)
     }
 
     rebuild()
@@ -584,6 +610,8 @@
     orderInfo = []
     pathLeadOutOverrides = {}
     pathLeadInOverrides = {}
+    pathEntryOffsets = {}
+    currentEntryPaths = {}
     solverPolylines = []
     leadOverlayPolylines = { leadIns: [], leadOuts: [] }
     projectRestored = false
@@ -1570,6 +1598,7 @@
     convertedPaths = []
     materialShape = null
     orderInfo = []
+    currentEntryPaths = {}
 
     project.clear()
     if (project.layers && project.layers.length) {
@@ -1720,12 +1749,42 @@
 
     const orderedEntries = resolveOrderedEntries(entries)
     const selection = assignEntryPoints(orderedEntries)
+    currentEntryPaths = {}
+    orderedEntries.forEach(function (entry) {
+      currentEntryPaths[entry.id] = entry.path
+    })
     const leadResult = applyLeadOvers(orderedEntries, selection.selections)
     const orderedPaths = leadResult.paths
     solverPolylines = orderedPaths.map(function (p) {
       return paperPathToPolyline(p, 0.75)
     })
     leadOverlayPolylines = computeLeadOverlayPolylines(leadResult)
+
+    function entryOutVector (path) {
+      if (!path || !path.segments || !path.segments.length) return null
+      const outInfo = getSegmentOutInfo(path.segments[0])
+      if (!outInfo.tangent) return null
+      const unit = normalizeVector(outInfo.tangent.x, outInfo.tangent.y)
+      return unit ? { x: unit.x, y: unit.y } : null
+    }
+
+    function entryInVector (path) {
+      if (!path || !path.segments || !path.segments.length) return null
+      // A closed path ends at its first segment point; its final incoming
+      // tangent is the incoming tangent at that segment. For open paths
+      // (including lead-in/lead-out extended paths) the end is the last segment.
+      const seg = path.closed
+        ? path.segments[0]
+        : path.segments[path.segments.length - 1]
+      const inInfo = getSegmentInInfo(seg)
+      if (!inInfo.tangent) return null
+      const unit = normalizeVector(inInfo.tangent.x, inInfo.tangent.y)
+      return unit ? { x: unit.x, y: unit.y } : null
+    }
+
+    const finalTangents = orderedPaths.map(function (p) {
+      return { inTangent: entryOutVector(p), outTangent: entryInVector(p) }
+    })
 
     let dragknifePath = createDragknifePathFromList(orderedPaths)
     dragknifePath = adjustDragKnifeAngle(dragknifePath)
@@ -1734,6 +1793,17 @@
     orderInfo = orderedEntries.map(function (entry, idx) {
       const chosen = selection.selections[idx]
       const leadMeta = leadResult.meta[idx] || {}
+      let entryOffsetOverride = null
+      if (entry.closed) {
+        const rawOverride = pathEntryOffsets[entry.id]
+        if (rawOverride !== undefined && rawOverride !== null && Number.isFinite(Number(rawOverride))) {
+          const total = Number(entry.length) || 0
+          entryOffsetOverride = total > 1e-9
+            ? ((Number(rawOverride) % total) + total) % total
+            : Number(rawOverride)
+        }
+      }
+      const tangentPair = finalTangents[idx] || {}
       return {
         id: entry.id,
         index: idx + 1,
@@ -1742,6 +1812,12 @@
         isBorder: entry.isBorder,
         length: entry.length,
         hasArea: entry.hasArea,
+        entryArc: chosen && chosen.arcOffset !== undefined && chosen.arcOffset !== null
+          ? chosen.arcOffset
+          : null,
+        entryOffsetOverride: entryOffsetOverride,
+        inTangent: tangentPair.inTangent || chosen.tangent || { x: 1, y: 0 },
+        outTangent: tangentPair.outTangent || chosen.tangent || { x: 1, y: 0 },
         leadInType: leadMeta.leadInType || 'none',
         leadInLength: leadMeta.leadInLength || 0,
         leadInOverrideType: leadMeta.leadInOverrideType || '',
@@ -1926,29 +2002,215 @@
     return entry
   }
 
+  function closedPathArcLocation (path, arcOffset) {
+    const curves = (path && path.curves) || []
+    const total = Number(path && path.getLength()) || 0
+    if (!(total > 1e-9) || !curves.length) return null
+    let off = ((Number(arcOffset) || 0) % total + total) % total
+    if (off >= total - 1e-9) off = 0
+    let cum = 0
+    for (let i = 0; i < curves.length; i++) {
+      const clen = Number(curves[i].length) || 0
+      if (!(clen > 1e-12)) continue
+      if (off < cum + clen - 1e-9 || i === curves.length - 1) {
+        const local = Math.max(0, Math.min(clen, off - cum))
+        let t = 0
+        if (local >= clen - 1e-9) t = 1
+        else if (local > 1e-9) t = curveTimeForLength(curves[i], local)
+        const pt = curves[i].getPointAtTime(t)
+        const tan = curves[i].getTangentAtTime(t)
+        const unit = normalizeVector(tan.x, tan.y) || { x: 1, y: 0 }
+        return {
+          point: { x: pt.x, y: pt.y },
+          tangent: { x: unit.x, y: unit.y }
+        }
+      }
+      cum += clen
+    }
+    return null
+  }
+
   function buildEntryCandidates (entry) {
     const path = entry.path
     const offset = Number(settings.knife_size) || 0
+    const knife = Math.max(offset, 0)
     const candidates = []
     const segs = path.segments || []
+    const closed = !!entry.closed
+    const curves = path.curves || []
+    const totalLength = closed ? (Number(path.getLength()) || 0) : 0
+    const prefix = [0]
+    for (let i = 0; i < curves.length; i++) {
+      prefix.push(prefix[i] + (Number(curves[i].length) || 0))
+    }
+    const leadInResolved = resolveLeadSettings(
+      entry, pathLeadInOverrides, settings.leadin_mode, settings.leadin_distance
+    )
+    const leadOutResolved = resolveLeadSettings(
+      entry, pathLeadOutOverrides, settings.overcut_mode, settings.overcut_distance
+    )
 
-    if (entry.closed) {
-      // A closed contour can start at any segment anchor (corner/curve join).
-      for (let i = 0; i < segs.length; i++) {
-        const seg = segs[i]
-        const outInfo = getSegmentOutInfo(seg)
-        const inInfo = getSegmentInInfo(seg)
-        if (!outInfo.tangent || !inInfo.tangent) continue
-        const startTan = outInfo.tangent
-        const exitTan = inInfo.tangent
-        candidates.push({
-          index: i,
-          reverse: false,
-          point: { x: seg.point.x, y: seg.point.y },
-          tangent: { x: startTan.x, y: startTan.y },
-          startPivot: { x: seg.point.x + startTan.x * offset, y: seg.point.y + startTan.y * offset },
-          exitPivot: { x: seg.point.x + exitTan.x * offset, y: seg.point.y + exitTan.y * offset }
-        })
+    function finalizeCandidate (cand, entryArc) {
+      const rawStartPoint = { x: cand.point.x, y: cand.point.y }
+      const rawStartTan = { x: cand.tangent.x, y: cand.tangent.y }
+      const rawExitPoint = { x: cand.exitPoint.x, y: cand.exitPoint.y }
+      const rawExitTan = { x: cand.exitTangent.x, y: cand.exitTangent.y }
+      let effStart = { x: rawStartPoint.x, y: rawStartPoint.y }
+      let effStartTan = { x: rawStartTan.x, y: rawStartTan.y }
+      let effExit = { x: rawExitPoint.x, y: rawExitPoint.y }
+      let effExitTan = { x: rawExitTan.x, y: rawExitTan.y }
+
+      if (!settings.reduce_swivel) {
+        cand.leadStartPoint = effStart
+        cand.leadStartTangent = effStartTan
+        cand.leadStartPivot = { x: cand.startPivot.x, y: cand.startPivot.y }
+        cand.leadExitPoint = effExit
+        cand.leadExitTangent = effExitTan
+        cand.leadExitPivot = { x: cand.exitPivot.x, y: cand.exitPivot.y }
+        candidates.push(cand)
+        return
+      }
+
+      if (leadInResolved.type === 'extend' && leadInResolved.length > 0) {
+        effStart = {
+          x: rawStartPoint.x - rawStartTan.x * leadInResolved.length,
+          y: rawStartPoint.y - rawStartTan.y * leadInResolved.length
+        }
+      } else if (leadInResolved.type === 'line' && closed && totalLength > 1e-9) {
+        const leadLen = Math.min(leadInResolved.length, totalLength)
+        const loc = closedPathArcLocation(path, entryArc - leadLen)
+        if (loc) {
+          effStart = loc.point
+          effStartTan = loc.tangent
+        }
+      }
+
+      if (leadOutResolved.type === 'extend' && leadOutResolved.length > 0) {
+        effExit = {
+          x: rawExitPoint.x + rawExitTan.x * leadOutResolved.length,
+          y: rawExitPoint.y + rawExitTan.y * leadOutResolved.length
+        }
+      } else if (leadOutResolved.type === 'line' && closed && totalLength > 1e-9) {
+        const tailLen = Math.min(leadOutResolved.length, totalLength)
+        const loc = closedPathArcLocation(path, entryArc + tailLen)
+        if (loc) {
+          effExit = loc.point
+          effExitTan = loc.tangent
+        }
+      }
+
+      cand.leadStartPoint = effStart
+      cand.leadStartTangent = effStartTan
+      cand.leadStartPivot = {
+        x: effStart.x + effStartTan.x * knife,
+        y: effStart.y + effStartTan.y * knife
+      }
+      cand.leadExitPoint = effExit
+      cand.leadExitTangent = effExitTan
+      cand.leadExitPivot = {
+        x: effExit.x + effExitTan.x * knife,
+        y: effExit.y + effExitTan.y * knife
+      }
+      candidates.push(cand)
+    }
+
+    function addClosedAnchorCandidate (i, manual) {
+      const seg = segs[i]
+      if (!seg) return
+      const outInfo = getSegmentOutInfo(seg)
+      const inInfo = getSegmentInInfo(seg)
+      if (!outInfo.tangent || !inInfo.tangent) return
+      const startTan = outInfo.tangent
+      const exitTan = inInfo.tangent
+      const arcPos = prefix[i] || 0
+      finalizeCandidate({
+        index: i,
+        rotateIndex: i,
+        arcOffset: arcPos,
+        manual: !!manual,
+        reverse: false,
+        point: { x: seg.point.x, y: seg.point.y },
+        tangent: { x: startTan.x, y: startTan.y },
+        exitPoint: { x: seg.point.x, y: seg.point.y },
+        exitTangent: { x: exitTan.x, y: exitTan.y },
+        startPivot: { x: seg.point.x + startTan.x * offset, y: seg.point.y + startTan.y * offset },
+        exitPivot: { x: seg.point.x + exitTan.x * offset, y: seg.point.y + exitTan.y * offset }
+      }, arcPos)
+    }
+
+    function addClosedArcCandidate (curveIndex, localDist, arcPos) {
+      const curve = curves[curveIndex]
+      if (!curve) return
+      const clen = Number(curve.length) || 0
+      if (!(clen > 1e-9)) return
+      const t = curveTimeForLength(curve, localDist)
+      if (!(t > 1e-9 && t < 1 - 1e-9)) return
+      const pt = curve.getPointAtTime(t)
+      const tanRaw = curve.getTangentAtTime(t)
+      const tan = normalizeVector(tanRaw.x, tanRaw.y)
+      if (!tan) return
+      finalizeCandidate({
+        index: curveIndex,
+        curveIndex: curveIndex,
+        splitCurveIndex: curveIndex,
+        splitTime: t,
+        rotateIndex: curveIndex + 1,
+        arcOffset: arcPos,
+        manual: false,
+        reverse: false,
+        point: { x: pt.x, y: pt.y },
+        tangent: { x: tan.x, y: tan.y },
+        exitPoint: { x: pt.x, y: pt.y },
+        exitTangent: { x: tan.x, y: tan.y },
+        startPivot: { x: pt.x + tan.x * offset, y: pt.y + tan.y * offset },
+        exitPivot: { x: pt.x + tan.x * offset, y: pt.y + tan.y * offset }
+      }, arcPos)
+    }
+
+    if (closed) {
+      const manualRaw = pathEntryOffsets[entry.id]
+      const hasManual = manualRaw !== undefined && manualRaw !== null &&
+        Number.isFinite(Number(manualRaw))
+      if (hasManual && totalLength > 1e-9) {
+        const manualOffset = ((Number(manualRaw) % totalLength) + totalLength) % totalLength
+        let matchedAnchor = -1
+        for (let i = 0; i < segs.length; i++) {
+          if (Math.abs((prefix[i] || 0) - manualOffset) <= 1e-5) {
+            matchedAnchor = i
+            break
+          }
+        }
+        if (matchedAnchor >= 0) {
+          addClosedAnchorCandidate(matchedAnchor, true)
+        } else {
+          let ci = curves.length - 1
+          for (let i = 0; i < curves.length; i++) {
+            const end = prefix[i + 1] || 0
+            if (manualOffset < end - 1e-6) {
+              ci = i
+              break
+            }
+          }
+          const local = manualOffset - (prefix[ci] || 0)
+          addClosedArcCandidate(ci, local, manualOffset)
+        }
+      } else {
+        // A closed contour can start at any segment anchor (corner/curve join).
+        for (let i = 0; i < segs.length; i++) addClosedAnchorCandidate(i, false)
+        // With swivel-aware selection, also allow sliding the entry point
+        // continuously along edges and curves to align the blade direction.
+        if (settings.reduce_swivel && totalLength > 1e-9) {
+          const sampleStep = Math.max(0.5, totalLength / 64)
+          for (let ci = 0; ci < curves.length; ci++) {
+            const clen = Number(curves[ci].length) || 0
+            if (!(clen > 1e-9)) continue
+            const n = Math.max(1, Math.min(48, Math.ceil(clen / sampleStep)))
+            for (let j = 1; j < n; j++) {
+              const local = clen * j / n
+              addClosedArcCandidate(ci, local, (prefix[ci] || 0) + local)
+            }
+          }
+        }
       }
     } else if (segs.length) {
       // An open path can be cut from either endpoint (forward or reversed).
@@ -1957,56 +2219,107 @@
       const outFirst = getSegmentOutInfo(first).tangent
       const inLast = getSegmentInInfo(last).tangent
       if (outFirst && inLast) {
-        candidates.push({
+        finalizeCandidate({
           index: 0,
           reverse: false,
           point: { x: first.point.x, y: first.point.y },
           tangent: { x: outFirst.x, y: outFirst.y },
+          exitPoint: { x: last.point.x, y: last.point.y },
+          exitTangent: { x: inLast.x, y: inLast.y },
           startPivot: { x: first.point.x + outFirst.x * offset, y: first.point.y + outFirst.y * offset },
           exitPivot: { x: last.point.x + inLast.x * offset, y: last.point.y + inLast.y * offset }
-        })
+        }, 0)
         const revStartTan = { x: -inLast.x, y: -inLast.y }
         const revExitTan = { x: -outFirst.x, y: -outFirst.y }
-        candidates.push({
+        finalizeCandidate({
           index: segs.length - 1,
           reverse: true,
           point: { x: last.point.x, y: last.point.y },
           tangent: revStartTan,
+          exitPoint: { x: first.point.x, y: first.point.y },
+          exitTangent: revExitTan,
           startPivot: { x: last.point.x + revStartTan.x * offset, y: last.point.y + revStartTan.y * offset },
           exitPivot: { x: first.point.x + revExitTan.x * offset, y: first.point.y + revExitTan.y * offset }
-        })
+        }, 0)
       }
     }
 
     if (!candidates.length) {
       const center = path.bounds.center
       const point = { x: center.x, y: center.y }
-      candidates.push({
+      finalizeCandidate({
         index: 0,
         reverse: false,
         point: point,
         tangent: { x: 1, y: 0 },
+        exitPoint: point,
+        exitTangent: { x: 1, y: 0 },
         startPivot: point,
         exitPivot: point
-      })
+      }, 0)
     }
     return candidates
   }
 
-  function bestCandidate (candidates, prevExit) {
+  function getInitialEntryTangent () {
+    if (initialKnifeTangent) {
+      const unit = normalizeVector(initialKnifeTangent.x, initialKnifeTangent.y)
+      if (unit) return unit
+    }
+    return { x: 1, y: 0 }
+  }
+
+  function entryCandidateCost (cand, prevExit, prevTangent) {
+    const travel = Math.hypot(cand.startPivot.x - prevExit.x, cand.startPivot.y - prevExit.y)
+    if (!settings.reduce_swivel || !prevTangent) return travel
+    const startPoint = cand.leadStartPoint || cand.point
+    const startTan = cand.leadStartTangent || cand.tangent
+    const startPivot = cand.leadStartPivot || cand.startPivot
+    const dot = Math.max(-1, Math.min(1,
+      prevTangent.x * startTan.x + prevTangent.y * startTan.y))
+    const angle = Math.acos(dot)
+    const knife = Math.max(Number(settings.knife_size) || 0, 0)
+    const thresholdRad = Math.max(0, Number(settings.angle_threshold) || 0) * Math.PI / 180
+    // Between paths the blade rotates around the next path start point at
+    // radius knife_size. This uses the actual start point/tangent after any
+    // configured lead-in. When a rotation arc is active the rapid move targets
+    // the arc start (start point + previous tangent * knife_size), then the
+    // arc adds knife_size * angle of pivot movement.
+    if (knife > 1e-9 && angle >= thresholdRad - 1e-12) {
+      const arcStartX = startPoint.x + prevTangent.x * knife
+      const arcStartY = startPoint.y + prevTangent.y * knife
+      const rapid = Math.hypot(arcStartX - prevExit.x, arcStartY - prevExit.y)
+      return rapid + knife * angle
+    }
+    return Math.hypot(startPivot.x - prevExit.x, startPivot.y - prevExit.y)
+  }
+
+  function candidateCursorExit (cand) {
+    if (!cand) return null
+    return settings.reduce_swivel
+      ? (cand.leadExitPivot || cand.exitPivot)
+      : cand.exitPivot
+  }
+
+  function candidateCursorTangent (cand) {
+    if (!cand) return null
+    return settings.reduce_swivel
+      ? (cand.leadExitTangent || cand.exitTangent)
+      : cand.exitTangent
+  }
+
+  function bestCandidate (candidates, prevExit, prevTangent) {
     let best = null
-    let bestDist = Infinity
+    let bestCost = Infinity
     for (let i = 0; i < candidates.length; i++) {
       const cand = candidates[i]
-      const dx = cand.startPivot.x - prevExit.x
-      const dy = cand.startPivot.y - prevExit.y
-      const d = Math.sqrt(dx * dx + dy * dy)
-      if (d < bestDist - 1e-9) {
+      const cost = entryCandidateCost(cand, prevExit, prevTangent)
+      if (cost < bestCost - 1e-9) {
         best = cand
-        bestDist = d
+        bestCost = cost
       }
     }
-    return { cand: best, dist: best === null ? 0 : bestDist }
+    return { cand: best, dist: best === null ? 0 : bestCost }
   }
 
   function computeContainment (entries) {
@@ -2055,7 +2368,20 @@
   function applyEntryChoice (entry, candidate) {
     if (!entry || !candidate) return
     if (entry.closed) {
-      if (candidate.index > 0) rotatePathStart(entry.path, candidate.index)
+      if (candidate.splitCurveIndex !== undefined && candidate.splitCurveIndex !== null &&
+          candidate.splitTime > 1e-9 && candidate.splitTime < 1 - 1e-9) {
+        const curve = entry.path.curves[candidate.splitCurveIndex]
+        if (curve) {
+          curve.divideAtTime(candidate.splitTime)
+          const idx = candidate.rotateIndex !== undefined
+            ? candidate.rotateIndex
+            : candidate.splitCurveIndex + 1
+          rotatePathStart(entry.path, idx)
+          return
+        }
+      }
+      const idx = candidate.rotateIndex !== undefined ? candidate.rotateIndex : candidate.index
+      if (idx > 0) rotatePathStart(entry.path, idx)
     } else if (candidate.reverse) {
       entry.path.reverse()
     }
@@ -2063,14 +2389,16 @@
 
   function orderCost (ids, itemById, initialPos) {
     let cursor = initialPos
+    let cursorTangent = getInitialEntryTangent()
     let total = 0
     for (let i = 0; i < ids.length; i++) {
       const item = itemById[ids[i]]
       if (!item) continue
-      const pick = bestCandidate(item.candidates || [], cursor)
+      const pick = bestCandidate(item.candidates || [], cursor, cursorTangent)
       if (pick.cand) {
         total += pick.dist
-        cursor = pick.cand.exitPivot
+        cursor = candidateCursorExit(pick.cand) || cursor
+        cursorTangent = candidateCursorTangent(pick.cand) || cursorTangent
       }
     }
     return total
@@ -2155,6 +2483,7 @@
     const remainingSet = {}
     items.forEach(function (it) { remainingSet[it.entry.id] = true })
     const cursor = { x: initialKnifePosition.x, y: initialKnifePosition.y }
+    let cursorTangent = getInitialEntryTangent()
     let ids = []
 
     while (remaining.length) {
@@ -2178,9 +2507,7 @@
         const item = available[a]
         for (let c = 0; c < item.candidates.length; c++) {
           const cand = item.candidates[c]
-          const dx = cand.startPivot.x - cursor.x
-          const dy = cand.startPivot.y - cursor.y
-          const d = Math.sqrt(dx * dx + dy * dy)
+          const d = entryCandidateCost(cand, cursor, cursorTangent)
           if (!best || d < best.dist - 1e-9 ||
               (Math.abs(d - best.dist) <= 1e-9 && item.naturalIndex < best.item.naturalIndex)) {
             best = { item: item, cand: cand, dist: d }
@@ -2193,8 +2520,12 @@
 
       const chosen = best.item
       ids.push(chosen.entry.id)
-      cursor.x = best.cand.exitPivot.x
-      cursor.y = best.cand.exitPivot.y
+      const nextCursor = candidateCursorExit(best.cand)
+      if (nextCursor) {
+        cursor.x = nextCursor.x
+        cursor.y = nextCursor.y
+      }
+      cursorTangent = candidateCursorTangent(best.cand) || cursorTangent
       remainingSet[chosen.entry.id] = false
       const idx = remaining.indexOf(chosen)
       if (idx >= 0) remaining.splice(idx, 1)
@@ -2258,20 +2589,26 @@
   function assignEntryPoints (orderedEntries) {
     const selections = []
     let cursor = { x: initialKnifePosition.x, y: initialKnifePosition.y }
+    let cursorTangent = getInitialEntryTangent()
     let travel = 0
     for (let i = 0; i < orderedEntries.length; i++) {
       const entry = orderedEntries[i]
-      const pick = bestCandidate(entry.candidates, cursor)
+      const pick = bestCandidate(entry.candidates, cursor, cursorTangent)
       const chosen = pick.cand
       travel += pick.dist
       applyEntryChoice(entry, chosen)
+      const exitPivot = candidateCursorExit(chosen) || chosen.exitPivot
       selections.push({
         point: chosen.point,
         tangent: chosen.tangent,
-        startPivot: { x: chosen.startPivot.x, y: chosen.startPivot.y },
-        exitPivot: chosen.exitPivot
+        arcOffset: chosen.arcOffset !== undefined ? chosen.arcOffset : null,
+        exitTangent: candidateCursorTangent(chosen) || chosen.exitTangent,
+        startPivot: { x: chosen.leadStartPivot ? chosen.leadStartPivot.x : chosen.startPivot.x,
+          y: chosen.leadStartPivot ? chosen.leadStartPivot.y : chosen.startPivot.y },
+        exitPivot: { x: exitPivot.x, y: exitPivot.y }
       })
-      cursor = { x: chosen.exitPivot.x, y: chosen.exitPivot.y }
+      cursor = { x: exitPivot.x, y: exitPivot.y }
+      cursorTangent = candidateCursorTangent(chosen) || cursorTangent
     }
     return { selections: selections, travel: travel }
   }
@@ -2779,11 +3116,27 @@
       num.textContent = String(info.index)
       el.appendChild(num)
 
-      const arrow = document.createElement('span')
-      arrow.className = 'order-label-arrow'
-      const angleDeg = Math.atan2(-info.entryTangent.y, info.entryTangent.x) * 180 / Math.PI
-      arrow.style.transform = 'rotate(' + angleDeg.toFixed(1) + 'deg)'
-      el.appendChild(arrow)
+      function setArrow (arrowEl, tan, offsetPx) {
+        const t = tan || { x: 1, y: 0 }
+        const angle = Math.atan2(-t.y, t.x)
+        const perpX = -Math.sin(angle) * offsetPx
+        const perpY = Math.cos(angle) * offsetPx
+        const angleDeg = angle * 180 / Math.PI
+        arrowEl.style.transform = 'translate(' + perpX.toFixed(1) + 'px,' +
+          perpY.toFixed(1) + 'px) rotate(' + angleDeg.toFixed(1) + 'deg)'
+      }
+
+      const inArrow = document.createElement('span')
+      inArrow.className = 'order-label-arrow in'
+      inArrow.title = 'In / start direction'
+      setArrow(inArrow, info.inTangent || info.entryTangent, -3.5)
+      el.appendChild(inArrow)
+
+      const outArrow = document.createElement('span')
+      outArrow.className = 'order-label-arrow out'
+      outArrow.title = 'Out / exit direction'
+      setArrow(outArrow, info.outTangent || info.entryTangent, 3.5)
+      el.appendChild(outArrow)
 
       orderLabelsEl.appendChild(el)
       orderLabelEls.push({ el: el, info: info })
@@ -2859,6 +3212,12 @@
         isBorder: item.isBorder,
         length: item.length,
         hasArea: !!item.hasArea,
+        entryArc: item.entryArc === null || item.entryArc === undefined ? null : Number(item.entryArc),
+        entryOffsetOverride: item.entryOffsetOverride === null || item.entryOffsetOverride === undefined
+          ? null
+          : Number(item.entryOffsetOverride),
+        inTangent: item.inTangent ? { x: item.inTangent.x, y: item.inTangent.y } : null,
+        outTangent: item.outTangent ? { x: item.outTangent.x, y: item.outTangent.y } : null,
         leadInType: item.leadInType || 'none',
         leadInLength: Number(item.leadInLength) || 0,
         leadInOverrideType: item.leadInOverrideType || '',
@@ -2946,6 +3305,7 @@
       orderLabel: orderLabel,
       pathLeadOutOverrides: cloneLeadOverrideMap(pathLeadOutOverrides),
       pathLeadInOverrides: cloneLeadOverrideMap(pathLeadInOverrides),
+      pathEntryOffsets: cloneEntryOffsets(pathEntryOffsets),
       sourceSvg: typeof source.rawSvgText === 'string' ? source.rawSvgText : '',
       sourceSvgHash: hashString(typeof source.rawSvgText === 'string' ? source.rawSvgText : '')
     }
@@ -3017,6 +3377,45 @@
     return makeState()
   }
 
+  function setPathEntryOffset (id, offset) {
+    if (!source || !paperReady) return makeState()
+    const item = orderInfo.find(function (entry) { return entry.id === id })
+    if (item && !item.closed) return makeState()
+    if (offset === null || offset === undefined || offset === '') {
+      delete pathEntryOffsets[id]
+    } else {
+      const n = Number(offset)
+      if (!Number.isFinite(n)) return makeState()
+      pathEntryOffsets[id] = n
+    }
+    rebuild()
+    return makeState()
+  }
+
+  function slideEntryAtScreenPoint (id, clientX, clientY) {
+    if (!source || !paperReady || !canvasEl) return makeState()
+    const path = currentEntryPaths[id]
+    if (!path || !path.closed) return makeState()
+    const item = orderInfo.find(function (entry) { return entry.id === id })
+    if (!item) return makeState()
+    const rect = canvasEl.getBoundingClientRect()
+    const sx = clientX - rect.left
+    const sy = clientY - rect.top
+    const wx = (sx - viewState.tx) / viewState.zoom
+    const wy = (viewState.ty - sy) / viewState.zoom
+    const loc = path.getNearestLocation(new paper.Point(wx, wy))
+    if (!loc) return makeState()
+    const total = Number(path.getLength()) || 0
+    if (!(total > 1e-9)) return makeState()
+    const localOffset = typeof loc.getOffset === 'function'
+      ? Number(loc.getOffset()) || 0
+      : Number(loc.offset) || 0
+    const baseArc = Number(item.entryArc) || 0
+    pathEntryOffsets[id] = ((baseArc + localOffset) % total + total) % total
+    rebuild()
+    return makeState()
+  }
+
   function defaultBaseName (fallback) {
     const original = fileName || source && source.fileName || ''
     const base = original.replace(/\.svg$/i, '') || fallback || 'dragknife'
@@ -3070,6 +3469,8 @@
     getLeadOverlays: getLeadOverlays,
     setPathLeadOut: setPathLeadOut,
     setPathLeadIn: setPathLeadIn,
+    setPathEntryOffset: setPathEntryOffset,
+    slideEntryAtScreenPoint: slideEntryAtScreenPoint,
     defaultGcodeFileName: defaultGcodeFileName,
     defaultSvgFileName: defaultSvgFileName,
     reorderPaths: reorderPaths,
