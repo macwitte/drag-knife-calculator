@@ -1,6 +1,6 @@
 # Drag Knife Calculator — Full Documentation
 
-**Version:** 1.3.1  
+**Version:** 1.4.0  
 **Application:** Drag Knife Calculator  
 **Platform:** Windows 10/11 (x64), Electron 25  
 **Project root:** `C:\dev\projects\dragknife-simulator`
@@ -259,7 +259,7 @@ shading. Compound holes are rendered correctly.
 Run the generated installer, for example:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.3.1.exe
+dist\Drag-Knife-Calculator-Setup-1.4.0.exe
 ```
 
 The NSIS installer is per-user, allows choosing the installation directory and
@@ -303,10 +303,10 @@ dist\Drag-Knife-Calculator-Setup-<version>.exe.blockmap
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
-At version 1.3.1 the installer is:
+At version 1.4.0 the installer is:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.3.1.exe
+dist\Drag-Knife-Calculator-Setup-1.4.0.exe
 ```
 
 The packaging configuration is in `package.json` (`build` section). The build
@@ -340,7 +340,7 @@ A bundled sample is available at `assets\sample-rectangle.svg`.
 - **Export SVG** - save the compensated toolpath as a clean SVG in millimetres, with embedded project metadata for round-trip loading.
 - **Save G-code** — save the generated G-code (`.tap`, `.nc`, `.gcode`, `.txt`).
 - **Copy** — copy the generated G-code to the clipboard.
-- A version badge appears beside the subtitle, for example `v1.3.1`.
+- A version badge appears beside the subtitle, for example `v1.4.0`.
 
 ### Left sidebar
 
@@ -572,13 +572,25 @@ cut trail so the tip remains understandable when cutting at full depth.
 
 The 2D view is a Paper.js canvas preview.
 
+![2D Toolpath view](docs/screenshots/2d-toolpath.png)
+
 - **Pan**: drag with the left mouse button (or use the view controls).
-- **Zoom**: mouse wheel, and the **−** / **+** buttons.
+- **Zoom**: mouse wheel, and the **-** / **+** buttons.
 - **Fit**: **Fit** button or `Ctrl+0`.
 - The artwork overlay can be toggled with **Show Artwork**.
+- Filled SVG objects can be shaded translucently with their SVG fill colours
+  using **Show SVG Fills**.
 - Blue toolpath lines show the compensated pivot path.
 - Orange arcs highlight the corner rotation/swivel arcs.
+- Violet lead-in and teal lead-out lines show configured lead-in/lead-out cuts.
+- Numbered handles mark each path entry point; violet/teal arrows show the
+  effective entry and exit directions. Handles of closed paths can be dragged
+  along the path to move the entry point.
 - The current material boundary and grid are drawn for reference.
+
+![Cut order panel](docs/screenshots/2d-cut-order.png)
+
+![Overcut and lead controls](docs/screenshots/2d-overcut.png)
 
 ---
 
@@ -586,12 +598,18 @@ The 2D view is a Paper.js canvas preview.
 
 Open the **3D Cut Simulator** tab (`Ctrl+2`).
 
+![3D Cut Simulator overview](docs/screenshots/3d-overview.png)
+
+![Follow Knife swivel arc](docs/screenshots/3d-follow-knife.png)
+
 ### Colour legend
 
 | Colour | Meaning |
 | --- | --- |
 | Green | Final cut path (blade-tip trail) |
 | Sky blue | Programmed pivot path while cutting |
+| Violet | Lead-in pivot path overlay |
+| Teal | Lead-out pivot path overlay |
 | Orange swivel arcs | G2/G3 corner swivel arcs |
 | Grey dashed | Lifted rapid moves |
 | Grey-blue | Z moves |
@@ -1014,6 +1032,15 @@ fixes to the drag-knife physics and 3D simulator.
   code.
 - **1.3.1** — Middle mouse button drag (scroll-wheel press) sets the 3D orbit
   pivot to the current cutter nozzle pivot point on the material plane.
+- **1.4.0** — Cut-order control with numbered entry-point labels, inner-first
+  and travel-optimized ordering, manual reordering, and an SVG multi-object
+  sample; SVG fill metadata and translucent fill preview; overcut lead-in and
+  lead-out controls (None / On line / Extend) with global defaults and
+  per-path overrides; embedded project metadata with content-hash validation
+  in exported SVG; swivel-aware entry-point selection including lead-in/out
+  geometry; manual entry-point sliding via slider and draggable order handles;
+  in/out direction arrows on handles; 3D lead-in/lead-out pivot-path overlays;
+  fixed closed-path pivot-closure chord and 3D lead-in path visibility.
 
 ---
 

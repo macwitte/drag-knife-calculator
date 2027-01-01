@@ -14,16 +14,33 @@ CycloneDX SBOM is [sbom.cdx.json](sbom.cdx.json).
 
 ![2D Toolpath view](docs/screenshots/2d-toolpath.png)
 
-The 2D view shows the artwork, the compensated knife path and the corner
-rotation arcs alongside the knife profile, machine settings and generated
-G-code.
+The 2D view shows the artwork with translucent SVG fill colours, the compensated
+knife path, lead-in/lead-out extensions (violet/teal), corner rotation arcs,
+numbered entry-point handles with in/out direction arrows, machine settings and
+generated G-code.
+
+### Cut order, entry sliding and swivel reduction
+
+![Cut order panel](docs/screenshots/2d-cut-order.png)
+
+The **Cut Order** panel provides inner-first and optimized ordering presets,
+**Reduce Swivel Arcs** entry selection, manual path reordering, per-path
+lead-in/lead-out tags and rapid-travel summary.
+
+![Overcut and lead controls](docs/screenshots/2d-overcut.png)
+
+Selecting an order number or path row opens the **Selected path** panel for
+sliding the closed-path entry point, overriding lead-in/lead-out type and
+length, and seeing the effective lead settings. SVG fills can be toggled and
+shaded with their source SVG colours.
 
 ### 3D Cut Simulator
 
 ![3D Cut Simulator overview](docs/screenshots/3d-overview.png)
 
-The 3D simulation shows the material sheet, the programmed pivot path and the
-final blade-tip cut trail together, colour-coded by movement type.
+The 3D simulation shows the material sheet, the programmed pivot path, lead-in
+and lead-out pivot overlays, corner swivel arcs and the final blade-tip cut
+trail together, colour-coded by movement type.
 
 ### Follow Knife
 
@@ -246,7 +263,7 @@ npm run dist:win
 Build output:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.3.1.exe
+dist\Drag-Knife-Calculator-Setup-1.4.0.exe
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
@@ -277,5 +294,5 @@ build/
 dist/                   Built Windows installer and unpacked app (generated)
 sbom.cdx.json           CycloneDX SBOM for runtime and build packages
 LICENSE_INFORMATION.md  License summary and full package license table
-docs/screenshots/       Application screenshots used in this README
+docs/screenshots/       Application screenshots used in this README (2D, cut order, overcut/leads, 3D)
 ```

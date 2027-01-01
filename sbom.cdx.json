@@ -4,26 +4,26 @@
   "serialNumber": "urn:uuid:c41d9eec-40f9-49f9-adfa-4bd77d6b5bb1",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-30T20:42:48.817Z",
+    "timestamp": "2027-01-01T16:20:57.868Z",
     "tools": [
       {
         "vendor": "Drag Knife Calculator",
         "name": "sbom-generator",
-        "version": "1.3.1"
+        "version": "1.4.0"
       }
     ],
     "component": {
       "type": "application",
-      "bom-ref": "pkg:npm/drag-knife-calculator@1.3.1",
+      "bom-ref": "pkg:npm/drag-knife-calculator@1.4.0",
       "name": "drag-knife-calculator",
-      "version": "1.3.1",
+      "version": "1.4.0",
       "description": "Convert SVG artwork into Mach3 drag-knife G-code with preview, settings and export.",
       "licenses": [
         {
           "expression": "MIT"
         }
       ],
-      "purl": "pkg:npm/drag-knife-calculator@1.3.1",
+      "purl": "pkg:npm/drag-knife-calculator@1.4.0",
       "properties": [
         {
           "name": "runtime:electron",
@@ -8634,7 +8634,7 @@
   ],
   "dependencies": [
     {
-      "ref": "pkg:npm/drag-knife-calculator@1.3.1",
+      "ref": "pkg:npm/drag-knife-calculator@1.4.0",
       "dependsOn": [
         "pkg:npm/paper@0.12.17",
         "pkg:npm/three@0.153.0",

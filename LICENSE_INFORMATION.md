@@ -1,10 +1,10 @@
-# License Information — Drag Knife Calculator 1.3.1
+# License Information — Drag Knife Calculator 1.4.0
 
 This document lists the licenses for the Drag Knife Calculator application, its bundled runtime libraries, and the packages in `package-lock.json`. The machine-readable Software Bill of Materials is in `sbom.cdx.json` (CycloneDX 1.5).
 
 ## Application license
 
-- **Drag Knife Calculator 1.3.1** — MIT License. See [LICENSE](LICENSE) for the full text.
+- **Drag Knife Calculator 1.4.0** — MIT License. See [LICENSE](LICENSE) for the full text.
 - Author: Markus Witte
 
 ## Runtime / bundled libraries
@@ -318,4 +318,4 @@ Total locked packages (including Electron): **266**.
 - No GPL, AGPL or LGPL licenses were found in the locked npm dependency set at the time this document was generated. Re-run the SBOM generation after dependency updates.
 - License texts for individual npm packages are present in their installed package directories under `node_modules`.
 
-_Generated for version 1.3.1 on 2026-12-30T20:42:48.825Z._
+_Generated for version 1.4.0 on 2027-01-01T16:20:57.868Z._
