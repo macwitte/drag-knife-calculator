@@ -39,8 +39,7 @@ async function sendFileOpen (filePath) {
 }
 
 function createWindow () {
-  const iconPng = path.join(__dirname, '..', 'assets', 'icons', 'icon.png')
-  const iconIco = path.join(__dirname, '..', '..', 'build', 'icon.ico')
+  const iconIco = path.join(__dirname, '..', 'assets', 'icons', 'icon.ico')
 
   mainWindow = new BrowserWindow({
     width: 1480,
@@ -50,7 +49,7 @@ function createWindow () {
     show: false,
     backgroundColor: '#0b1220',
     title: 'Drag Knife Calculator',
-    icon: fs.existsSync(iconIco) ? iconIco : (fs.existsSync(iconPng) ? iconPng : undefined),
+    icon: !app.isPackaged && fs.existsSync(iconIco) ? iconIco : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

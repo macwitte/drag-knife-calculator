@@ -1,6 +1,6 @@
 # Drag Knife Calculator — Full Documentation
 
-**Version:** 1.4.0  
+**Version:** 1.5.0  
 **Application:** Drag Knife Calculator  
 **Platform:** Windows 10/11 (x64), Electron 25  
 **Project root:** `C:\dev\projects\drag-knife-calculator`
@@ -261,7 +261,7 @@ shading. Compound holes are rendered correctly.
 Run the generated installer, for example:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.4.0.exe
+dist\Drag-Knife-Calculator-Setup-1.5.0.exe
 ```
 
 The NSIS installer is per-user, allows choosing the installation directory and
@@ -327,14 +327,15 @@ dist\latest.yml
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
-At version 1.4.0 the installer is:
+At version 1.5.0 the installer is:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.4.0.exe
+dist\Drag-Knife-Calculator-Setup-1.5.0.exe
 ```
 
 The packaging configuration is in `package.json` (`build` section). The build
-uses `build\icon.ico` and packages `src/**/*`, `LICENSE` and `package.json`.
+uses `src\assets\icons\icon.ico` and packages `src/**/*`, `LICENSE` and
+`package.json`.
 
 ---
 
@@ -363,7 +364,7 @@ A bundled sample is available at `samples\rectangle.svg`.
 - **Export SVG** - save the compensated toolpath as a clean SVG in millimetres, with embedded project metadata for round-trip loading.
 - **Save G-code** — save the generated G-code (`.tap`, `.nc`, `.gcode`, `.txt`).
 - **Copy** — copy the generated G-code to the clipboard.
-- A version badge appears beside the subtitle, for example `v1.4.0`.
+- A version badge appears beside the subtitle, for example `v1.5.0`.
 
 ### Left sidebar
 
@@ -399,6 +400,22 @@ Contains all machine and knife settings. See [Settings Reference](#8-settings-re
   **Lead-in** / **Lead-out** type overrides, per-path length overrides, and the
   effective lead-in/lead-out summary.
 - **Show SVG Fills** toggle for translucent SVG fill shading in the 2D preview.
+
+#### Initial Alignment
+
+- **Alignment Line** toggle enables or disables the initial horizontal (+X)
+  alignment cut below the material.
+- **Start X** sets the pivot start position in millimetres from the material's
+  left edge (negative values move left of the edge).
+- **Below material** sets how far below the bottom edge the alignment line is
+  cut.
+- **Line length** sets the horizontal travel length of the alignment cut.
+- The line is shown in green in the 2D preview and is included in the G-code
+  header, cut, 3D simulation and travel calculation.
+- Disabling the alignment line skips the alignment cut and the initial +X
+  swivel arc at the first path; the first path then starts directly from its own
+  entry geometry, assuming the blade is already aligned there (or will swivel
+  during the first cut).
 
 #### Cut Order
 
@@ -457,6 +474,10 @@ Shows:
 | Overcut Distance | 0.5 mm | Default lead-out length in millimetres. Per-path overrides can use a different length. |
 | Lead-in Mode | None | Default lead-in type for paths: None, On line (closed paths only, follows ending path geometry into the start) or Extend (straight start direction). Per-path overrides are set from the Selected path panel. |
 | Lead-in Distance | 0.5 mm | Default lead-in length in millimetres. Per-path overrides can use a different length. |
+| Initial Alignment | On | Enable the horizontal (+X) alignment cut below the material before the first path. |
+| Alignment Start X | 0 mm | Pivot start X coordinate of the alignment line relative to the material's left edge. |
+| Alignment Below Material | 1.35 mm | Distance of the alignment line below the bottom edge of the material. |
+| Alignment Length | 1.4 mm | Length of the initial alignment cut. If 0 or disabled, no alignment cut is emitted. |
 
 Some fields accept negative or larger values where useful for machine offsets,
 but the safe defaults should be used first.
@@ -566,10 +587,14 @@ The generated file is suitable for Mach3 in absolute millimetre mode:
 
 ### Example G-code structure
 
-A typical file begins with the toolpath header comments, an initial alignment
-cut (a short move at cut depth along +X to pull the blade into a known
-heading), and then each converted path with a safe retract, rapid, plunges and
-cuts. A corner swivel sequence looks like:
+A typical file begins with the toolpath header comments, an optional initial
+alignment cut (a short move at cut depth along +X below the material, configured
+by the **Initial Alignment** card, to pull the blade into a known heading), and
+then each converted path with a safe retract, rapid, plunges and cuts. With the
+alignment line enabled, the converter also inserts an initial swivel arc at the
+first path to rotate from the known +X heading to the first cut direction; when
+the line is disabled, that initial arc is omitted. A corner swivel sequence
+looks like:
 
 ```gcode
 G1 Z0.400 F762.0
@@ -604,6 +629,8 @@ The 2D view is a Paper.js canvas preview.
 - Filled SVG objects can be shaded translucently with their SVG fill colours
   using **Show SVG Fills**.
 - Blue toolpath lines show the compensated pivot path.
+- The green line below the material shows the configured initial alignment cut
+  (when enabled).
 - Orange arcs highlight the corner rotation/swivel arcs.
 - Violet lead-in and teal lead-out lines show configured lead-in/lead-out cuts.
 - Numbered handles mark each path entry point; violet/teal arrows show the
@@ -908,8 +935,7 @@ C:\dev\projects\drag-knife-calculator\
 │   │       └── THREE-LICENSE.txt Three.js license
 │   └── assets/
 │       └── icons/
-│           ├── icon.png      Application icon
-│           └── icon-512.png  Large icon
+│           └── icon.ico      Application / executable / installer icon
 ├── samples/
 │   ├── rectangle.svg         Basic sample artwork
 │   ├── multiple-objects.svg  Nested multi-object sample
@@ -923,8 +949,6 @@ C:\dev\projects\drag-knife-calculator\
 │   ├── generate-license-info.js License report generator
 │   ├── generate-documentation.js Documentation PDF generator
 │   └── release.js            Release preparation orchestrator
-├── build/
-│   └── icon.ico              Windows executable/installer icon
 ├── docs/
 │   ├── DOCUMENTATION.md      This manual
 │   ├── DOCUMENTATION.pdf     Printable version of this manual
@@ -1098,6 +1122,13 @@ fixes to the drag-knife physics and 3D simulator.
   geometry; manual entry-point sliding via slider and draggable order handles;
   in/out direction arrows on handles; 3D lead-in/lead-out pivot-path overlays;
   fixed closed-path pivot-closure chord and 3D lead-in path visibility.
+- **1.5.0** - Configurable initial cutter alignment line below the material
+  (enable/disable, Start X, distance below material and length) with 2D preview
+  overlay, G-code header/G-code output and 3D contour-solver support; disabled
+  mode skips the initial +X swivel arc at the first path; repository layout
+  reorganized under `src/`, `samples/`, `docs/` and `scripts/`; release
+  preparation script with generated CycloneDX SBOM, license report and optional
+  documentation PDF; single icon source at `src/assets/icons/icon.ico`.
 
 ---
 

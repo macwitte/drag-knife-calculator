@@ -24,7 +24,11 @@
     overcut_mode: 'none',
     overcut_distance: 0.5,
     leadin_mode: 'none',
-    leadin_distance: 0.5
+    leadin_distance: 0.5,
+    initial_align_enabled: true,
+    initial_align_x: 0,
+    initial_align_below: 1.35,
+    initial_align_length: 1.4
   }
 
   const OVERCUT_MODES = ['none', 'line', 'extend']
@@ -43,7 +47,10 @@
     blade_width: { min: 0.1, max: 20 },
     blade_length: { min: 1, max: 200 },
     overcut_distance: { min: 0, max: 100 },
-    leadin_distance: { min: 0, max: 100 }
+    leadin_distance: { min: 0, max: 100 },
+    initial_align_x: { min: -10000, max: 10000 },
+    initial_align_below: { min: 0, max: 10000 },
+    initial_align_length: { min: 0, max: 10000 }
   }
 
   let paperReady = false
@@ -65,6 +72,7 @@
   let gridLayer = null
   let originLayer = null
   let ghostLayer = null
+  let alignLayer = null
   let pathLayer = null
   let leadOutLayer = null
   let arcLayer = null
@@ -95,6 +103,29 @@
   // View transform: screen = (zoom * x + tx, -zoom * y + ty)
   const viewState = { zoom: 1, tx: 0, ty: 0, fitted: false }
   const FIT_PADDING = 48
+
+  function getInitialAlignment () {
+    const enabled = !!settings.initial_align_enabled
+    const rawX = Number(settings.initial_align_x)
+    const rawBelow = Number(settings.initial_align_below)
+    const rawLength = Number(settings.initial_align_length)
+    const x = Number.isFinite(rawX) ? rawX : DEFAULT_SETTINGS.initial_align_x
+    const below = Number.isFinite(rawBelow)
+      ? Math.max(rawBelow, 0)
+      : DEFAULT_SETTINGS.initial_align_below
+    const length = Number.isFinite(rawLength)
+      ? Math.max(rawLength, 0)
+      : DEFAULT_SETTINGS.initial_align_length
+    return {
+      enabled: enabled,
+      active: enabled && length > 1e-9,
+      x: x,
+      below: below,
+      length: length,
+      start: { x: x, y: -below },
+      end: { x: x + length, y: -below }
+    }
+  }
 
   function emptyStats () {
     return {
@@ -1606,6 +1637,10 @@
     ghostLayer.name = 'original'
     project.addLayer(ghostLayer)
 
+    alignLayer = new paper.Layer()
+    alignLayer.name = 'alignment'
+    project.addLayer(alignLayer)
+
     pathLayer = new paper.Layer()
     pathLayer.name = 'toolpath'
     project.addLayer(pathLayer)
@@ -1663,6 +1698,19 @@
     })
     originLayer.addChild(origin)
 
+    const initialAlignment = getInitialAlignment()
+    if (initialAlignment.active) {
+      const alignmentLine = new paper.Path.Line({
+        from: [initialAlignment.start.x, initialAlignment.start.y],
+        to: [initialAlignment.end.x, initialAlignment.end.y],
+        strokeColor: '#16a34a',
+        strokeWidth: 0.9,
+        strokeCap: 'round',
+        insert: false
+      })
+      alignLayer.addChild(alignmentLine)
+    }
+
     // --- original artwork ghost + reference polylines for 3D simulation --
     let basePaths = source.paths
     if (settings.mirror) {
@@ -1713,8 +1761,13 @@
       return p.bounds.width > 1e-7 || p.bounds.height > 1e-7
     })
 
-    initialKnifePosition = new paper.Point(0, -1 - settings.knife_size)
-    initialKnifeTangent = new paper.Point(settings.knife_size, 0)
+    if (initialAlignment.active) {
+      initialKnifePosition = new paper.Point(initialAlignment.end.x, initialAlignment.end.y)
+      initialKnifeTangent = new paper.Point(settings.knife_size, 0)
+    } else {
+      initialKnifePosition = new paper.Point(0, 0)
+      initialKnifeTangent = null
+    }
 
     // Build path metadata and candidate entry points from the fresh paths.
     const entries = pathList.map(function (p, naturalIndex) {
@@ -2248,7 +2301,7 @@
       const unit = normalizeVector(initialKnifeTangent.x, initialKnifeTangent.y)
       if (unit) return unit
     }
-    return { x: 1, y: 0 }
+    return null
   }
 
   function entryCandidateCost (cand, prevExit, prevTangent) {
@@ -2879,14 +2932,14 @@
     return 'G1' + createGcodeNumber('Z', depth) + 'F' + settings.feed_rate_z.toFixed(1)
   }
 
-  function createGcodeForKnifeAngleAdjustment () {
+  function createGcodeForInitialAlignment () {
+    const align = getInitialAlignment()
+    if (!align.active) return []
     const out = []
     out.push(createGcodeZDown(settings.mov_depth))
-    const startPt = initialKnifePosition
-    const endPt = startPt.add(new paper.Point(settings.knife_size * 4, 0))
-    out.push(createGcodeGoto(startPt))
+    out.push(createGcodeGoto(align.start))
     out.push(createGcodeZDown(settings.cut_depth))
-    out.push(createGcodeLinePt(endPt, true))
+    out.push(createGcodeLinePt(align.end, true))
     return out
   }
 
@@ -2962,11 +3015,10 @@
     data.push('X0.000Y0.000F' + settings.feed_rate.toFixed(1))
     data.push(createGcodeZDown(settings.mov_depth))
 
+    data.push.apply(data, createGcodeForInitialAlignment())
+
     for (let idp = 0; idp < convertedPaths.length; idp++) {
       const convertedPath = convertedPaths[idp]
-      if (idp === 0) {
-        data.push.apply(data, createGcodeForKnifeAngleAdjustment())
-      }
       const pathData = createGcodeForPath(convertedPath)
       data.push.apply(data, pathData)
     }
@@ -2987,6 +3039,12 @@
     val += '( Feed XY: ' + settings.feed_rate.toFixed(1) + ', Feed Z: ' + settings.feed_rate_z.toFixed(1) + ')\r\n'
     val += '( Depths - Move: ' + fmtNumber(settings.mov_depth) + ', Rotation: ' + fmtNumber(settings.rot_depth) + ', Cut: ' + fmtNumber(settings.cut_depth) + ')\r\n'
     val += '( Path - Precision: ' + fmtNumber(settings.precision) + ' mm, Curve Quality: ' + fmtNumber(settings.curve_quality) + ' deg, Angle Threshold: ' + fmtNumber(settings.angle_threshold) + ' deg)\r\n'
+    const alignInfo = getInitialAlignment()
+    if (alignInfo.active) {
+      val += '( Initial Alignment: X=' + fmtNumber(alignInfo.start.x) + ', Below=' + fmtNumber(alignInfo.below) + ', Length=' + fmtNumber(alignInfo.length) + ')\r\n'
+    } else {
+      val += '( Initial Alignment: Off)\r\n'
+    }
 
     let number = 100
     let lastGcode = null
@@ -3145,18 +3203,31 @@
     const parent = canvasEl.parentElement
     const w = Math.max(parent ? parent.clientWidth : 600, 100)
     const h = Math.max(parent ? parent.clientHeight : 400, 100)
-    let boundsW = 100
-    let boundsH = 100
+    let minX = 0
+    let minY = 0
+    let maxX = 100
+    let maxY = 100
     if (source) {
-      boundsW = source.materialWidth
-      boundsH = source.materialHeight
+      minX = 0
+      minY = 0
+      maxX = source.materialWidth
+      maxY = source.materialHeight
+      const align = getInitialAlignment()
+      if (align.active) {
+        minX = Math.min(minX, align.start.x, align.end.x)
+        maxX = Math.max(maxX, align.start.x, align.end.x)
+        minY = Math.min(minY, align.start.y, align.end.y)
+        maxY = Math.max(maxY, align.start.y, align.end.y)
+      }
     }
+    const boundsW = Math.max(maxX - minX, 1e-3)
+    const boundsH = Math.max(maxY - minY, 1e-3)
     const pad = FIT_PADDING * 2
-    const zoom = Math.min((w - pad) / Math.max(boundsW, 1e-3), (h - pad) / Math.max(boundsH, 1e-3))
+    const zoom = Math.min((w - pad) / boundsW, (h - pad) / boundsH)
     const safeZoom = Math.max(zoom, 0.001)
     viewState.zoom = safeZoom
-    viewState.tx = w / 2 - (boundsW * safeZoom) / 2
-    viewState.ty = h / 2 + (boundsH * safeZoom) / 2
+    viewState.tx = w / 2 - ((minX + maxX) / 2) * safeZoom
+    viewState.ty = h / 2 + ((minY + maxY) / 2) * safeZoom
     viewState.fitted = true
     viewState.userAdjusted = false
     updateView()

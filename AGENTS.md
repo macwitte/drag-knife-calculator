@@ -14,7 +14,7 @@ compensated Mach3 drag-knife G-code, with 2D preview and 3D cut simulation.
   CSS in `src/renderer/styles/main.css`
 - Vendored libraries: `src/renderer/vendor/paper-full.js` (Paper.js) and
   `three.min.js` (Three.js); license in `THREE-LICENSE.txt`
-- Icons: `src/assets/icons/` (runtime), `build/icon.ico` (installer/executable)
+- Icon: single source `src/assets/icons/icon.ico` (dev window, executable, installer/uninstaller)
 - Samples: `samples/`
 - Docs: `docs/` (manual, PDF, screenshots, SBOM, license report)
 - Build/release scripts: `scripts/`
@@ -142,6 +142,14 @@ Electron's bundled Chromium/Node/V8 versions are mapped in
   direction, teal = effective path end/exit direction (closed paths end at the
   first segment point; open/extended paths at the last segment). Handles can be
   dragged to slide closed-path entry points.
+- **Initial alignment line** (`initial_align_enabled`, `initial_align_x`,
+  `initial_align_below`, `initial_align_length`): optional horizontal (+X) cut
+  below the material. It sets the initial blade heading to +X, inserts an
+  initial swivel arc at the first path when enabled, and is drawn green in 2D.
+  When disabled, skip both the alignment cut and the initial +X arc (blade is
+  assumed aligned by the operator/first cut). The 3D simulator adds the
+  configured alignment line to the contour solver; do not hardcode its geometry
+  again.
 
 ## Testing checklist
 

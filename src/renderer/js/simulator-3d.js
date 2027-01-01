@@ -1023,10 +1023,22 @@
     if (!useCutContours && st.cut_border && W > 0 && H > 0) {
       addPolyline([[0, 0], [W, 0], [W, H], [0, H], [0, 0]])
     }
-    // The initial alignment cut outside the sheet is a cut line as well. The
-    // pivot travels from x=0 to x=4L, so the trailing blade tip (L behind the
-    // pivot) cuts the line from x=-L to x=3L.
-    addPolyline([[-L, -1 - L], [3 * L, -1 - L]])
+    // The optional initial alignment cut outside the sheet is a cut line as
+    // well. The pivot travels horizontally at y = -Below; the trailing blade
+    // tip (L behind the pivot) cuts the same line shifted left by L.
+    const alignEnabled = st.initial_align_enabled !== false
+    const rawAlignX = Number(st.initial_align_x)
+    const rawAlignBelow = Number(st.initial_align_below)
+    const rawAlignLength = Number(st.initial_align_length)
+    const alignX = Number.isFinite(rawAlignX) ? rawAlignX : 0
+    const alignBelow = Number.isFinite(rawAlignBelow) ? Math.max(rawAlignBelow, 0) : (1 + L)
+    const alignLength = Number.isFinite(rawAlignLength) ? Math.max(rawAlignLength, 0) : 4 * L
+    if (alignEnabled && alignLength > 1e-9) {
+      addPolyline([
+        [alignX - L, -alignBelow],
+        [alignX + alignLength - L, -alignBelow]
+      ])
+    }
     if (!segments.length) return
 
     const TOL = 0.06

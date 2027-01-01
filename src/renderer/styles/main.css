@@ -358,6 +358,7 @@ button, input, textarea { font-family: inherit; }
 .swatch-path { background: #3b82f6; }
 .swatch-leadin { background: #a78bfa; }
 .swatch-leadout { background: #14b8a6; }
+.swatch-align { background: #16a34a; }
 .swatch-arc { background: #f97316; border-radius: 50%; }
 
 .toolbar-actions { display: flex; align-items: center; gap: 6px; }

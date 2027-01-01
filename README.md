@@ -86,6 +86,16 @@ Features:
     (corners, curve joins, open-path endpoints and reversed open paths) based
     on the previous cut position; open paths can be reversed when useful
   - Rapid travel distance shown for the current cut order
+- Configurable initial cutter alignment line
+  - Optional horizontal (+X) alignment cut below the material to pull the
+    trailing blade into a known heading before the first path
+  - Enable/disable toggle plus Start X, distance below the material and line
+    length in millimetres
+  - Shown in green in the 2D preview and included in the G-code and 3D
+    simulation
+  - When disabled, the alignment cut and the initial +X swivel arc at the first
+    path are skipped (start the first path with the blade manually aligned or
+    let it swivel into the cut)
 - Overcut / lead-in and lead-out support
   - Three lead-in types:
     - **None** — no lead-in (default for all paths)
@@ -212,6 +222,15 @@ point exactly one knife offset from the pivot (the trailing solution), so the
 tip follows the cut line through straight cuts, curves and corners. During a
 corner swivel arc the tip stays on the corner while the pivot orbits it.
 
+Before the first contour, the optional **Initial Alignment** line cuts a short
+horizontal (+X) move below the material. It pulls the trailing blade into a
+known heading so the first contour can swivel from that known orientation (the
+line starts at **Start X** from the left edge and **Below material** below the
+bottom edge; the blade tip trails the programmed pivot by the knife offset). The
+default line is at `X = 0`, `1.35 mm` below the material, `1.4 mm` long. Disable
+it if you prefer to align the blade manually; the first path then starts directly
+without the initial +X swivel arc.
+
 A tangential drag knife has no motor to rotate the blade: it is a free
 trailing caster. It can only swivel while the tip is in contact with the
 material, pushed sideways by the drag of the cut. In this app's coordinate
@@ -273,7 +292,7 @@ See [AGENTS.md](AGENTS.md) for the full build, release and verification workflow
 Build output:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.4.0.exe
+dist\Drag-Knife-Calculator-Setup-1.5.0.exe
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
@@ -301,8 +320,7 @@ src/
       THREE-LICENSE.txt Three.js license
   assets/
     icons/
-      icon.png          Window/application icon
-      icon-512.png      Large icon
+      icon.ico          Application / executable / installer icon
 samples/
   rectangle.svg         Basic sample artwork
   multiple-objects.svg  Multi-object sample with nested contours and an open path
@@ -316,8 +334,6 @@ scripts/
   generate-license-info.js License report generator
   generate-documentation.js Documentation PDF generator
   release.js            Release preparation orchestrator
-build/
-  icon.ico              Windows executable / installer icon
 docs/
   DOCUMENTATION.md      Full user and developer manual
   DOCUMENTATION.pdf     Printable documentation

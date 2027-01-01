@@ -80,7 +80,7 @@
       'show_order', 'orderBadge', 'orderList', 'orderSummary',
       'btnOrderInnerFirst', 'btnOrderOptimize', 'btnOrderInnerOptimize', 'btnOrderReset',
       'btnToggleOrder', 'overcutBadge', 'overcut_mode', 'overcut_distance',
-      'leadin_mode', 'leadin_distance', 'show_fills',
+      'leadin_mode', 'leadin_distance', 'show_fills', 'alignBadge',
       'selectedPathPanel', 'selectedPathName', 'btnClearSelectedPath',
       'entrySlideRow', 'path_entry_offset', 'path_entry_offset_value', 'btnClearEntryOffset',
       'path_leadout_type', 'path_leadout_length',
@@ -161,6 +161,7 @@
     if (syncInput) syncInputsFromSettings(applied)
     syncOrderVisibilityControls(applied)
     syncOvercutUi(applied)
+    syncAlignUi(applied)
     updateProfileUi(applied)
     scheduleSettingsSave(applied)
   }
@@ -520,6 +521,15 @@
     extend: 'Extend'
   }
 
+  function syncAlignUi (settings) {
+    const s = settings || converter.getSettings()
+    const on = !!s.initial_align_enabled
+    if (els.alignBadge) {
+      els.alignBadge.textContent = on ? 'On' : 'Off'
+      els.alignBadge.classList.toggle('active', on)
+    }
+  }
+
   function selectPath (id) {
     selectedPathId = id || null
     syncSelectedPathUi(latestState)
@@ -827,6 +837,7 @@
     updateProfileUi(state.settings)
     syncOrderVisibilityControls(state.settings)
     syncOvercutUi(state.settings)
+    syncAlignUi(state.settings)
     renderOrderList(state)
     syncSelectedPathUi(state)
     simDirty = true
@@ -912,6 +923,7 @@
       setInputValues(state.settings)
       syncOrderVisibilityControls(state.settings)
       syncOvercutUi(state.settings)
+      syncAlignUi(state.settings)
       updateProfileUi(state.settings)
       scheduleSettingsSave(state.settings)
       if (state.warnings && state.warnings.length) {
@@ -1025,6 +1037,7 @@
     setInputValues(defaults)
     syncOrderVisibilityControls(defaults)
     syncOvercutUi(defaults)
+    syncAlignUi(defaults)
     updateProfileUi(defaults)
     scheduleSettingsSave(defaults)
     showToast('Settings reset to defaults.')
