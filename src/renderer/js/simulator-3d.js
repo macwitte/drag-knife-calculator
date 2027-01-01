@@ -501,19 +501,11 @@
     return new THREE.LineSegments(geo, mat)
   }
 
-  function toWorld (x, y, z, lift) {
-    return new THREE.Vector3(x, z + (lift || 0), -y)
-  }
-
   // G-code Z=0 is the cut-depth reference (normally the bottom of the
   // material); the top of the sheet is at Z = material_thickness. World Y=0
   // is the top surface of the rendered sheet.
   function machineZToWorldY (z) {
     return z - materialThickness
-  }
-
-  function bladeInMaterial (z) {
-    return z < materialThickness - CONTACT_PENETRATION
   }
 
   function refreshSimWarning (parsed) {

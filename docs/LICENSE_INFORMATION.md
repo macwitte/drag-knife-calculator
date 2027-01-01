@@ -4,15 +4,15 @@ This document lists the licenses for the Drag Knife Calculator application, its 
 
 ## Application license
 
-- **Drag Knife Calculator 1.4.0** — MIT License. See [LICENSE](LICENSE) for the full text.
+- **Drag Knife Calculator 1.4.0** — MIT License. See [LICENSE](../LICENSE) for the full text.
 - Author: Markus Witte
 
 ## Runtime / bundled libraries
 
 | Component | Version | License | Use / location |
 | --- | --- | --- | --- |
-| Paper.js | 0.12.17 | MIT | SVG import, geometry processing, toolpath and G-code generation — `assets/paper-full.js` |
-| Three.js | r153 (0.153.0) | MIT | 3D cut simulator rendering — `assets/three.min.js`; license text in `assets/THREE-LICENSE.txt` |
+| Paper.js | 0.12.17 | MIT | SVG import, geometry processing, toolpath and G-code generation — `src/renderer/vendor/paper-full.js` |
+| Three.js | 0.153.0 (r153) | MIT | 3D cut simulator rendering — `src/renderer/vendor/three.min.js`; license text in `src/renderer/vendor/THREE-LICENSE.txt` |
 | Electron | 25.1.0 | MIT | Desktop runtime (Chromium 114.0.5735.106, Node.js 18.15.0, V8 11.4.183.19-electron.0) — full Chromium/third-party notices in the Electron distribution at `node_modules/electron/dist/LICENSES.chromium.html` |
 | Chromium (bundled by Electron) | 114.0.5735.106 | BSD-3-Clause plus third-party licenses | Included in Electron; see Electron's `LICENSES.chromium.html` |
 | Node.js (bundled by Electron) | 18.15.0 | MIT and third-party licenses | Included in Electron |
@@ -32,11 +32,11 @@ The following packages are listed in `package-lock.json` and are installed for d
 | Apache-2.0 | 5 |
 | BSD-3-Clause | 5 |
 | BlueOak-1.0.0 | 2 |
-| Python-2.0 | 1 |
-| WTFPL OR ISC | 1 |
-| WTFPL | 1 |
 | (MIT OR CC0-1.0) | 1 |
 | (WTFPL OR MIT) | 1 |
+| Python-2.0 | 1 |
+| WTFPL | 1 |
+| WTFPL OR ISC | 1 |
 
 Total locked packages (including Electron): **266**.
 
@@ -44,6 +44,7 @@ Total locked packages (including Electron): **266**.
 
 | Package | Version | License | Scope |
 | --- | --- | --- | --- |
+| 7zip-bin | 5.1.1 | MIT | Build-time |
 | @develar/schema-utils | 2.6.5 | MIT | Build-time |
 | @electron/get | 2.0.3 | MIT | Build-time |
 | @electron/universal | 1.2.1 | MIT | Build-time |
@@ -68,7 +69,6 @@ Total locked packages (including Electron): **266**.
 | @types/yargs-parser | 21.0.3 | MIT | Build-time |
 | @types/yauzl | 2.10.3 | MIT | Build-time |
 | @xmldom/xmldom | 0.9.12 | MIT | Build-time |
-| 7zip-bin | 5.1.1 | MIT | Build-time |
 | agent-base | 6.0.2 | MIT | Build-time |
 | ajv | 6.15.1 | MIT | Build-time |
 | ajv-keywords | 3.5.2 | MIT | Build-time |
@@ -318,4 +318,4 @@ Total locked packages (including Electron): **266**.
 - No GPL, AGPL or LGPL licenses were found in the locked npm dependency set at the time this document was generated. Re-run the SBOM generation after dependency updates.
 - License texts for individual npm packages are present in their installed package directories under `node_modules`.
 
-_Generated for version 1.4.0 on 2027-01-01T16:20:57.868Z._
+_Generated for version 1.4.0 on 2027-01-01T16:48:19.378Z._

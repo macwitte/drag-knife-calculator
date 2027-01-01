@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:c41d9eec-40f9-49f9-adfa-4bd77d6b5bb1",
+  "serialNumber": "urn:uuid:3e5101be-eee9-4a6d-931a-e39de1d06b8c",
   "version": 1,
   "metadata": {
-    "timestamp": "2027-01-01T16:20:57.868Z",
+    "timestamp": "2027-01-01T16:48:19.371Z",
     "tools": [
       {
         "vendor": "Drag Knife Calculator",
@@ -46,7 +46,7 @@
       "bom-ref": "pkg:npm/paper@0.12.17",
       "name": "Paper.js",
       "version": "0.12.17",
-      "description": "Vector graphics scripting library used for SVG import, path processing and toolpath generation (bundled as assets/paper-full.js).",
+      "description": "Vector graphics scripting library used for SVG import, path processing and toolpath generation (bundled as src/renderer/vendor/paper-full.js).",
       "licenses": [
         {
           "expression": "MIT"
@@ -56,7 +56,7 @@
       "properties": [
         {
           "name": "vendored:path",
-          "value": "assets/paper-full.js"
+          "value": "src/renderer/vendor/paper-full.js"
         },
         {
           "name": "runtime:required",
@@ -69,7 +69,7 @@
       "bom-ref": "pkg:npm/three@0.153.0",
       "name": "Three.js",
       "version": "0.153.0 (r153)",
-      "description": "WebGL 3D library used by the cut simulator (bundled as assets/three.min.js).",
+      "description": "WebGL 3D library used by the cut simulator (bundled as src/renderer/vendor/three.min.js).",
       "licenses": [
         {
           "expression": "MIT"
@@ -79,11 +79,11 @@
       "properties": [
         {
           "name": "vendored:path",
-          "value": "assets/three.min.js"
+          "value": "src/renderer/vendor/three.min.js"
         },
         {
           "name": "license:file",
-          "value": "assets/THREE-LICENSE.txt"
+          "value": "src/renderer/vendor/THREE-LICENSE.txt"
         },
         {
           "name": "runtime:required",
@@ -123,6 +123,41 @@
         {
           "name": "third-party-notices",
           "value": "node_modules/electron/dist/LICENSES.chromium.html"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/7zip-bin@5.1.1",
+      "name": "7zip-bin",
+      "version": "5.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/7zip-bin@5.1.1",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/7zip-bin"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/7zip-bin/-/7zip-bin-5.1.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b003f82e575e58dcf494dce64e2adddee59f1435964de83a57f32c9b2c8b47d5f589dc0a056220b7f66f8a7a9095d266dcb79c284b357a691baae3ba3c288b55"
         }
       ]
     },
@@ -228,111 +263,6 @@
         {
           "alg": "SHA-512",
           "content": "ef7db71f2321eca04097f9cf0e9a5d2ec0bcec6e91c11534d9dcb914f786075792eeb51e3e1e79f963568833cb84542aa953c7ce1efb33af6e866a13f179f031"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/fs-extra@9.1.0",
-      "name": "fs-extra",
-      "version": "9.1.0",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/fs-extra@9.1.0",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/@electron/universal/node_modules/fs-extra"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/fs-extra/-/fs-extra-9.1.0.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "85c8376667a94b7d3fec1485a91be8a370ce310bbb223ab13b99c20edfb333d5d68dbdf75a0ef388d4fe42fa9bb9cdfe816a733b4d89b9b5729361b866fa3539"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/jsonfile@6.2.1",
-      "name": "jsonfile",
-      "version": "6.2.1",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/jsonfile@6.2.1",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/@electron/universal/node_modules/jsonfile"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/jsonfile/-/jsonfile-6.2.1.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "cf039374bdeb150fe545d0679ed295397ea4e5c289c047351dd8a54fbd41584bbb278d605c8076311a7ebf176e3d2c1924f581c44cefe321f5c182c91941d7e1"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/universalify@2.0.1",
-      "name": "universalify",
-      "version": "2.0.1",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/universalify@2.0.1",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/@electron/universal/node_modules/universalify"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/universalify/-/universalify-2.0.1.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "829b4735082120d9dcfef4c6224d12385185357c3b255ae5454b42a2725196f6b0e83b97d303b925e928f6c5ab301861f8fb18019ee85c088e9dffd42a88328b"
         }
       ]
     },
@@ -1073,41 +1003,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/7zip-bin@5.1.1",
-      "name": "7zip-bin",
-      "version": "5.1.1",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/7zip-bin@5.1.1",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/7zip-bin"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/7zip-bin/-/7zip-bin-5.1.1.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "b003f82e575e58dcf494dce64e2adddee59f1435964de83a57f32c9b2c8b47d5f589dc0a056220b7f66f8a7a9095d266dcb79c284b357a691baae3ba3c288b55"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/agent-base@6.0.2",
       "name": "agent-base",
       "version": "6.0.2",
@@ -1348,76 +1243,6 @@
         {
           "alg": "SHA-512",
           "content": "750603baa9bfae6cbc192084e9797fdd284983a01be1b649313f0a693286cd3e37ea09750cde1110fdc50967d7a21ef9a864c9faef96b1d9e7a4ef4997c9f230"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/fs-extra@10.1.0",
-      "name": "fs-extra",
-      "version": "10.1.0",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/fs-extra@10.1.0",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/app-builder-lib/node_modules/fs-extra"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/fs-extra/-/fs-extra-10.1.0.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "a115c0a6ae78113463e1e3221731a71d61b2fb3a39adab9d8eec4dd1bf07eecfd1536a16d16becc7d3b400244dfe446af44f15bbf45eb24181e68de38be1731d"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/semver@7.8.6",
-      "name": "semver",
-      "version": "7.8.6",
-      "licenses": [
-        {
-          "expression": "ISC"
-        }
-      ],
-      "purl": "pkg:npm/semver@7.8.6",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/app-builder-lib/node_modules/semver"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f65a52494e0c972de6aedaeec0bb3578b2bafa0cdbcea78117044d8c88c4fbd2ee0e959d61cb6b4254377a3d489608bb8249e9b134673e82cff03a421ea1c827"
         }
       ]
     },
@@ -1978,6 +1803,41 @@
         {
           "alg": "SHA-512",
           "content": "08a2c34ee4ac374fabd5384cd16933cc123b7673c8eb11067dafc99d56082bd24d040d4dd4dc8fc17547a2bfff34a0ffcb7b03c69efae2c65d2e114aee91fc5d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/brace-expansion@2.1.8",
+      "name": "brace-expansion",
+      "version": "2.1.8",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/brace-expansion@2.1.8",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/filelist/node_modules/brace-expansion"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-2.1.8.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "067943cc3610a29953b194af3e2f3a08dce66dc6f4ed7f2e7d1f1f935ce2bda8842655c9922ab5310c830959a559cb166e3e9a597a879ebc307af6eb9bf49a8a"
         }
       ]
     },
@@ -2788,6 +2648,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/commander@2.9.0",
+      "name": "commander",
+      "version": "2.9.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/commander@2.9.0",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/dir-compare/node_modules/commander"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/commander/-/commander-2.9.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6e6914ba45fcc003a31dd376eb18f973872d115db64d0edd4188529ae7242a14e85eb9149f48886a8947748c5862a0f9e6786948f03dccf435c8fe7b19d5cfd8"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/commander@5.1.0",
       "name": "commander",
       "version": "5.1.0",
@@ -2998,6 +2893,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/debug@2.6.9",
+      "name": "debug",
+      "version": "2.6.9",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/debug@2.6.9",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/electron-osx-sign/node_modules/debug"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/debug/-/debug-2.6.9.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6c2ec496b7496899cf6c03fed44a2d62fa99b1bdde725e708ba05f8ba0494d470da30a7a72fb298348d7ce74532838e6fc4ec076014155e00f54c35c286b0730"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/debug@4.4.3",
       "name": "debug",
       "version": "4.4.3",
@@ -3063,41 +2993,6 @@
         {
           "alg": "SHA-512",
           "content": "696df9c9933a05bff8a099599dc307d8b0a866d2574d1c444b5eef137868462a305369161da24a1644810e70d1f9c9bd27ef5085799113221fbf4a638bd7a309"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/mimic-response@3.1.0",
-      "name": "mimic-response",
-      "version": "3.1.0",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/mimic-response@3.1.0",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/decompress-response/node_modules/mimic-response"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/mimic-response/-/mimic-response-3.1.0.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "cf4c9623ee050ebaf0792f199ade048f91dd266932d79f8bd9ee96827dfe88ae5f5b36fa4f77e1345ab6f8c79345bd3ae1ce96af837fc2fd03cd04e33731cd19"
         }
       ]
     },
@@ -3308,76 +3203,6 @@
         {
           "alg": "SHA-512",
           "content": "97d866bbcc7fae3542f59db3986ce484e128c19bd6ee9998c2ce42587bad83cbb5260bec296331ed0fd43837aee1d8cb6781605b96deb30e72bcc427047cee08"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/commander@2.9.0",
-      "name": "commander",
-      "version": "2.9.0",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/commander@2.9.0",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/dir-compare/node_modules/commander"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/commander/-/commander-2.9.0.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "6e6914ba45fcc003a31dd376eb18f973872d115db64d0edd4188529ae7242a14e85eb9149f48886a8947748c5862a0f9e6786948f03dccf435c8fe7b19d5cfd8"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/minimatch@3.0.4",
-      "name": "minimatch",
-      "version": "3.0.4",
-      "licenses": [
-        {
-          "expression": "ISC"
-        }
-      ],
-      "purl": "pkg:npm/minimatch@3.0.4",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/dir-compare/node_modules/minimatch"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/minimatch/-/minimatch-3.0.4.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "c891d5404872a8f2d44e0b7d07cdcf5eee96debc7832fbc7bd252f4e8a20a70a060ce510fb20eb4741d1a2dfb23827423bbbb8857de959fb7a91604172a87450"
         }
       ]
     },
@@ -3658,111 +3483,6 @@
         {
           "alg": "SHA-512",
           "content": "fa188811bd97c64e9e0ca276145969a1f0a77a609b8db4f98f3f81286a5506b44d4f79164c6b380df357e88cc6c208b7de151c5c5fa416cf495beafa59cd4b46"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/debug@2.6.9",
-      "name": "debug",
-      "version": "2.6.9",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/debug@2.6.9",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/electron-osx-sign/node_modules/debug"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/debug/-/debug-2.6.9.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "6c2ec496b7496899cf6c03fed44a2d62fa99b1bdde725e708ba05f8ba0494d470da30a7a72fb298348d7ce74532838e6fc4ec076014155e00f54c35c286b0730"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/isbinaryfile@3.0.3",
-      "name": "isbinaryfile",
-      "version": "3.0.3",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/isbinaryfile@3.0.3",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/electron-osx-sign/node_modules/isbinaryfile"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/isbinaryfile/-/isbinaryfile-3.0.3.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f1c2412f9b53776392d1d3388f3d3bc107798347420aa2215313c81ad65f6b92fa85696f5793074c84f2fc3040b05f8e7b62d2d57de4ac1521370686516a56c7"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/ms@2.0.0",
-      "name": "ms",
-      "version": "2.0.0",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/ms@2.0.0",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/electron-osx-sign/node_modules/ms"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/ms/-/ms-2.0.0.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "4e9a7ad0fe885090d3b8eabfe59f1c76c93326e8dfc2a7ce4e4af02308fb211212a679099d3e92c89e0f08f9c63281630bd75d85a979295218b40b7dee2c74e4"
         }
       ]
     },
@@ -4363,76 +4083,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/brace-expansion@2.1.8",
-      "name": "brace-expansion",
-      "version": "2.1.8",
-      "licenses": [
-        {
-          "expression": "MIT"
-        }
-      ],
-      "purl": "pkg:npm/brace-expansion@2.1.8",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/filelist/node_modules/brace-expansion"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-2.1.8.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "067943cc3610a29953b194af3e2f3a08dce66dc6f4ed7f2e7d1f1f935ce2bda8842655c9922ab5310c830959a559cb166e3e9a597a879ebc307af6eb9bf49a8a"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/minimatch@5.1.9",
-      "name": "minimatch",
-      "version": "5.1.9",
-      "licenses": [
-        {
-          "expression": "ISC"
-        }
-      ],
-      "purl": "pkg:npm/minimatch@5.1.9",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/filelist/node_modules/minimatch"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/minimatch/-/minimatch-5.1.9.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "ee8d70100d91c8c3fb22eec635b6bdbdcd11596180089382641257d862568a9d22915fb070eb2056e63db84f023e2c908641854a586e4a464f6af37bbb573617"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/form-data@4.0.7",
       "name": "form-data",
       "version": "4.0.7",
@@ -4463,6 +4113,41 @@
         {
           "alg": "SHA-512",
           "content": "8a1d6685428eebb65489a745cd19d59afb7ef86e61fc2bf3dbe34152bc41f6597ccfcf49dec4e7bf14561573cdb6d094134f976149d69bcceb071db127cf49e6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/fs-extra@10.1.0",
+      "name": "fs-extra",
+      "version": "10.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/fs-extra@10.1.0",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/app-builder-lib/node_modules/fs-extra"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fs-extra/-/fs-extra-10.1.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a115c0a6ae78113463e1e3221731a71d61b2fb3a39adab9d8eec4dd1bf07eecfd1536a16d16becc7d3b400244dfe446af44f15bbf45eb24181e68de38be1731d"
         }
       ]
     },
@@ -4503,6 +4188,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/fs-extra@9.1.0",
+      "name": "fs-extra",
+      "version": "9.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/fs-extra@9.1.0",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/@electron/universal/node_modules/fs-extra"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fs-extra/-/fs-extra-9.1.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "85c8376667a94b7d3fec1485a91be8a370ce310bbb223ab13b99c20edfb333d5d68dbdf75a0ef388d4fe42fa9bb9cdfe816a733b4d89b9b5729361b866fa3539"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/fs-minipass@2.1.0",
       "name": "fs-minipass",
       "version": "2.1.0",
@@ -4533,41 +4253,6 @@
         {
           "alg": "SHA-512",
           "content": "57f26038b1424be47a55cab4b250ae69e58474d0b7a2e0e524c348b1a707d95b402e2bbd995e0b3eb1dce5c0e5f24e5ac3a27c8f08165a9893a39458866233be"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/minipass@3.3.6",
-      "name": "minipass",
-      "version": "3.3.6",
-      "licenses": [
-        {
-          "expression": "ISC"
-        }
-      ],
-      "purl": "pkg:npm/minipass@3.3.6",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/fs-minipass/node_modules/minipass"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/minipass/-/minipass-3.3.6.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "0f188d89dc5210afad1c6eb3388925bcd3b09b786f0ab6d4addb7363be14e87293271bc80df3942f95b93f61a17770d392184a3d81aa78d508879a9c3386017f"
         }
       ]
     },
@@ -5658,6 +5343,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/isbinaryfile@3.0.3",
+      "name": "isbinaryfile",
+      "version": "3.0.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/isbinaryfile@3.0.3",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/electron-osx-sign/node_modules/isbinaryfile"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/isbinaryfile/-/isbinaryfile-3.0.3.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f1c2412f9b53776392d1d3388f3d3bc107798347420aa2215313c81ad65f6b92fa85696f5793074c84f2fc3040b05f8e7b62d2d57de4ac1521370686516a56c7"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/isbinaryfile@4.0.10",
       "name": "isbinaryfile",
       "version": "4.0.10",
@@ -5968,6 +5688,41 @@
         {
           "alg": "SHA-512",
           "content": "9ba175477cfc8e395fda29901d2d907b3e6c8ca590cdbbae86e27f14a605459bcf1373ee1dc48c559cdfb0b84654e91f776d286cbe5258405ec394a196ab8dc6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/jsonfile@6.2.1",
+      "name": "jsonfile",
+      "version": "6.2.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/jsonfile@6.2.1",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/@electron/universal/node_modules/jsonfile"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/jsonfile/-/jsonfile-6.2.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cf039374bdeb150fe545d0679ed295397ea4e5c289c047351dd8a54fbd41584bbb278d605c8076311a7ebf176e3d2c1924f581c44cefe321f5c182c91941d7e1"
         }
       ]
     },
@@ -6358,6 +6113,76 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/mimic-response@3.1.0",
+      "name": "mimic-response",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/mimic-response@3.1.0",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/decompress-response/node_modules/mimic-response"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/mimic-response/-/mimic-response-3.1.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "cf4c9623ee050ebaf0792f199ade048f91dd266932d79f8bd9ee96827dfe88ae5f5b36fa4f77e1345ab6f8c79345bd3ae1ce96af837fc2fd03cd04e33731cd19"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/minimatch@3.0.4",
+      "name": "minimatch",
+      "version": "3.0.4",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "purl": "pkg:npm/minimatch@3.0.4",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/dir-compare/node_modules/minimatch"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/minimatch/-/minimatch-3.0.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c891d5404872a8f2d44e0b7d07cdcf5eee96debc7832fbc7bd252f4e8a20a70a060ce510fb20eb4741d1a2dfb23827423bbbb8857de959fb7a91604172a87450"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/minimatch@3.1.5",
       "name": "minimatch",
       "version": "3.1.5",
@@ -6393,6 +6218,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/minimatch@5.1.9",
+      "name": "minimatch",
+      "version": "5.1.9",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "purl": "pkg:npm/minimatch@5.1.9",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/filelist/node_modules/minimatch"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/minimatch/-/minimatch-5.1.9.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ee8d70100d91c8c3fb22eec635b6bdbdcd11596180089382641257d862568a9d22915fb070eb2056e63db84f023e2c908641854a586e4a464f6af37bbb573617"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/minimist@1.2.8",
       "name": "minimist",
       "version": "1.2.8",
@@ -6423,6 +6283,41 @@
         {
           "alg": "SHA-512",
           "content": "db2c8047ca8190ddd8ba17896a7529582e54ddb6f9a2c0f2c0d07c4730d5943c031dba1c009bdeaaa8f5bbcf92543ee39164f8cafb070a95aaa96a80c5bd3308"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/minipass@3.3.6",
+      "name": "minipass",
+      "version": "3.3.6",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "purl": "pkg:npm/minipass@3.3.6",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/fs-minipass/node_modules/minipass"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/minipass/-/minipass-3.3.6.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0f188d89dc5210afad1c6eb3388925bcd3b09b786f0ab6d4addb7363be14e87293271bc80df3942f95b93f61a17770d392184a3d81aa78d508879a9c3386017f"
         }
       ]
     },
@@ -6528,6 +6423,41 @@
         {
           "alg": "SHA-512",
           "content": "bd5a95650c9fdd62f1d9285dd2a27dc6ebea800c8a3cb022a884c4b6a5b4a08523ce8dcf78f0dde9f5bd885cf7d1e7fb62ca7fa225aa6e1b33786596d93e86cf"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/ms@2.0.0",
+      "name": "ms",
+      "version": "2.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/ms@2.0.0",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/electron-osx-sign/node_modules/ms"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/ms/-/ms-2.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4e9a7ad0fe885090d3b8eabfe59f1c76c93326e8dfc2a7ce4e4af02308fb211212a679099d3e92c89e0f08f9c63281630bd75d85a979295218b40b7dee2c74e4"
         }
       ]
     },
@@ -7373,6 +7303,76 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/semver@7.0.0",
+      "name": "semver",
+      "version": "7.0.0",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "purl": "pkg:npm/semver@7.0.0",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/simple-update-notifier/node_modules/semver"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/semver/-/semver-7.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f8607acd503d2d687ace8bd840b00b1f0bf9adbd8f1c69498b795f8aa207c51d2ebb00a079f70e25ce7dbfd7efd70f066d2b70c6ebaaa808c8f4d30038e82ad4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/semver@7.8.6",
+      "name": "semver",
+      "version": "7.8.6",
+      "licenses": [
+        {
+          "expression": "ISC"
+        }
+      ],
+      "purl": "pkg:npm/semver@7.8.6",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/app-builder-lib/node_modules/semver"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f65a52494e0c972de6aedaeec0bb3578b2bafa0cdbcea78117044d8c88c4fbd2ee0e959d61cb6b4254377a3d489608bb8249e9b134673e82cff03a421ea1c827"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/semver-compare@1.0.0",
       "name": "semver-compare",
       "version": "1.0.0",
@@ -7543,41 +7543,6 @@
         {
           "alg": "SHA-512",
           "content": "569b2bb0949470912c7926cc1e4aecac055276f552e48f7a428d50010e05c50f705c5701fa98e3ec507bfeeb3df867207d6e33887b5831cd49d0f2dccdbe799a"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/semver@7.0.0",
-      "name": "semver",
-      "version": "7.0.0",
-      "licenses": [
-        {
-          "expression": "ISC"
-        }
-      ],
-      "purl": "pkg:npm/semver@7.0.0",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "npm:path",
-          "value": "node_modules/simple-update-notifier/node_modules/semver"
-        },
-        {
-          "name": "development",
-          "value": "true"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.0.0.tgz"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f8607acd503d2d687ace8bd840b00b1f0bf9adbd8f1c69498b795f8aa207c51d2ebb00a079f70e25ce7dbfd7efd70f066d2b70c6ebaaa808c8f4d30038e82ad4"
         }
       ]
     },
@@ -8213,6 +8178,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/universalify@2.0.1",
+      "name": "universalify",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "purl": "pkg:npm/universalify@2.0.1",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "npm:path",
+          "value": "node_modules/@electron/universal/node_modules/universalify"
+        },
+        {
+          "name": "development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/universalify/-/universalify-2.0.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "829b4735082120d9dcfef4c6224d12385185357c3b255ae5454b42a2725196f6b0e83b97d303b925e928f6c5ab301861f8fb18019ee85c088e9dffd42a88328b"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/uri-js@4.4.1",
       "name": "uri-js",
       "version": "4.4.1",
@@ -8636,17 +8636,21 @@
     {
       "ref": "pkg:npm/drag-knife-calculator@1.4.0",
       "dependsOn": [
-        "pkg:npm/paper@0.12.17",
-        "pkg:npm/three@0.153.0",
+        "pkg:npm/electron-builder@23.6.0",
         "pkg:npm/electron@25.1.0",
-        "pkg:npm/electron-builder@23.6.0"
+        "pkg:npm/paper@0.12.17",
+        "pkg:npm/three@0.153.0"
       ]
+    },
+    {
+      "ref": "pkg:npm/7zip-bin@5.1.1",
+      "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40develar/schema-utils@2.6.5",
       "dependsOn": [
-        "pkg:npm/ajv@6.15.1",
-        "pkg:npm/ajv-keywords@3.5.2"
+        "pkg:npm/ajv-keywords@3.5.2",
+        "pkg:npm/ajv@6.15.1"
       ]
     },
     {
@@ -8655,6 +8659,7 @@
         "pkg:npm/debug@4.4.3",
         "pkg:npm/env-paths@2.2.1",
         "pkg:npm/fs-extra@8.1.0",
+        "pkg:npm/global-agent@3.0.0",
         "pkg:npm/got@11.8.6",
         "pkg:npm/progress@2.0.3",
         "pkg:npm/semver@6.3.2",
@@ -8672,25 +8677,6 @@
         "pkg:npm/minimatch@3.1.5",
         "pkg:npm/plist@3.1.1"
       ]
-    },
-    {
-      "ref": "pkg:npm/fs-extra@9.1.0",
-      "dependsOn": [
-        "pkg:npm/at-least-node@1.0.0",
-        "pkg:npm/graceful-fs@4.2.12",
-        "pkg:npm/jsonfile@6.2.1",
-        "pkg:npm/universalify@2.0.1"
-      ]
-    },
-    {
-      "ref": "pkg:npm/jsonfile@6.2.1",
-      "dependsOn": [
-        "pkg:npm/universalify@2.0.1"
-      ]
-    },
-    {
-      "ref": "pkg:npm/universalify@2.0.1",
-      "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40malept/cross-spawn-promise@1.1.1",
@@ -8811,10 +8797,6 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/7zip-bin@5.1.1",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/agent-base@6.0.2",
       "dependsOn": [
         "pkg:npm/debug@4.4.3"
@@ -8856,8 +8838,8 @@
         "pkg:npm/7zip-bin@5.1.1",
         "pkg:npm/async-exit-hook@2.0.1",
         "pkg:npm/bluebird-lst@1.0.9",
-        "pkg:npm/builder-util@23.6.0",
         "pkg:npm/builder-util-runtime@9.1.1",
+        "pkg:npm/builder-util@23.6.0",
         "pkg:npm/chromium-pickle-js@0.2.0",
         "pkg:npm/debug@4.4.3",
         "pkg:npm/ejs@3.1.10",
@@ -8879,24 +8861,13 @@
       ]
     },
     {
-      "ref": "pkg:npm/fs-extra@10.1.0",
-      "dependsOn": [
-        "pkg:npm/graceful-fs@4.2.12",
-        "pkg:npm/jsonfile@6.2.1",
-        "pkg:npm/universalify@2.0.1"
-      ]
-    },
-    {
-      "ref": "pkg:npm/semver@7.8.6",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/argparse@2.0.1",
       "dependsOn": []
     },
     {
       "ref": "pkg:npm/asar@3.2.0",
       "dependsOn": [
+        "pkg:npm/%40types/glob@7.2.0",
         "pkg:npm/chromium-pickle-js@0.2.0",
         "pkg:npm/commander@5.1.0",
         "pkg:npm/glob@7.2.3",
@@ -8962,6 +8933,12 @@
       "dependsOn": [
         "pkg:npm/balanced-match@1.0.2",
         "pkg:npm/concat-map@0.0.1"
+      ]
+    },
+    {
+      "ref": "pkg:npm/brace-expansion@2.1.8",
+      "dependsOn": [
+        "pkg:npm/balanced-match@1.0.2"
       ]
     },
     {
@@ -9111,6 +9088,12 @@
       ]
     },
     {
+      "ref": "pkg:npm/commander@2.9.0",
+      "dependsOn": [
+        "pkg:npm/graceful-readlink@1.0.1"
+      ]
+    },
+    {
       "ref": "pkg:npm/commander@5.1.0",
       "dependsOn": []
     },
@@ -9141,6 +9124,12 @@
       ]
     },
     {
+      "ref": "pkg:npm/debug@2.6.9",
+      "dependsOn": [
+        "pkg:npm/ms@2.0.0"
+      ]
+    },
+    {
       "ref": "pkg:npm/debug@4.4.3",
       "dependsOn": [
         "pkg:npm/ms@2.1.3"
@@ -9151,10 +9140,6 @@
       "dependsOn": [
         "pkg:npm/mimic-response@3.1.0"
       ]
-    },
-    {
-      "ref": "pkg:npm/mimic-response@3.1.0",
-      "dependsOn": []
     },
     {
       "ref": "pkg:npm/defer-to-connect@2.0.1",
@@ -9194,23 +9179,12 @@
       ]
     },
     {
-      "ref": "pkg:npm/commander@2.9.0",
-      "dependsOn": [
-        "pkg:npm/graceful-readlink@1.0.1"
-      ]
-    },
-    {
-      "ref": "pkg:npm/minimatch@3.0.4",
-      "dependsOn": [
-        "pkg:npm/brace-expansion@1.1.22"
-      ]
-    },
-    {
       "ref": "pkg:npm/dmg-builder@23.6.0",
       "dependsOn": [
         "pkg:npm/app-builder-lib@23.6.0",
-        "pkg:npm/builder-util@23.6.0",
         "pkg:npm/builder-util-runtime@9.1.1",
+        "pkg:npm/builder-util@23.6.0",
+        "pkg:npm/dmg-license@1.0.11",
         "pkg:npm/fs-extra@10.1.0",
         "pkg:npm/iconv-lite@0.6.3",
         "pkg:npm/js-yaml@4.3.3"
@@ -9264,8 +9238,8 @@
       "dependsOn": [
         "pkg:npm/%40types/yargs@17.0.35",
         "pkg:npm/app-builder-lib@23.6.0",
-        "pkg:npm/builder-util@23.6.0",
         "pkg:npm/builder-util-runtime@9.1.1",
+        "pkg:npm/builder-util@23.6.0",
         "pkg:npm/chalk@4.1.2",
         "pkg:npm/dmg-builder@23.6.0",
         "pkg:npm/fs-extra@10.1.0",
@@ -9288,27 +9262,11 @@
       ]
     },
     {
-      "ref": "pkg:npm/debug@2.6.9",
-      "dependsOn": [
-        "pkg:npm/ms@2.0.0"
-      ]
-    },
-    {
-      "ref": "pkg:npm/isbinaryfile@3.0.3",
-      "dependsOn": [
-        "pkg:npm/buffer-alloc@1.2.0"
-      ]
-    },
-    {
-      "ref": "pkg:npm/ms@2.0.0",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/electron-publish@23.6.0",
       "dependsOn": [
         "pkg:npm/%40types/fs-extra@9.0.13",
-        "pkg:npm/builder-util@23.6.0",
         "pkg:npm/builder-util-runtime@9.1.1",
+        "pkg:npm/builder-util@23.6.0",
         "pkg:npm/chalk@4.1.2",
         "pkg:npm/fs-extra@10.1.0",
         "pkg:npm/lazy-val@1.0.5",
@@ -9367,6 +9325,7 @@
     {
       "ref": "pkg:npm/extract-zip@2.0.1",
       "dependsOn": [
+        "pkg:npm/%40types/yauzl@2.10.3",
         "pkg:npm/debug@4.4.3",
         "pkg:npm/get-stream@5.2.0",
         "pkg:npm/yauzl@2.10.0"
@@ -9397,18 +9356,6 @@
       ]
     },
     {
-      "ref": "pkg:npm/brace-expansion@2.1.8",
-      "dependsOn": [
-        "pkg:npm/balanced-match@1.0.2"
-      ]
-    },
-    {
-      "ref": "pkg:npm/minimatch@5.1.9",
-      "dependsOn": [
-        "pkg:npm/brace-expansion@2.1.8"
-      ]
-    },
-    {
       "ref": "pkg:npm/form-data@4.0.7",
       "dependsOn": [
         "pkg:npm/asynckit@0.4.0",
@@ -9416,6 +9363,14 @@
         "pkg:npm/es-set-tostringtag@2.1.0",
         "pkg:npm/hasown@2.0.4",
         "pkg:npm/mime-types@2.1.35"
+      ]
+    },
+    {
+      "ref": "pkg:npm/fs-extra@10.1.0",
+      "dependsOn": [
+        "pkg:npm/graceful-fs@4.2.12",
+        "pkg:npm/jsonfile@6.2.1",
+        "pkg:npm/universalify@2.0.1"
       ]
     },
     {
@@ -9427,15 +9382,18 @@
       ]
     },
     {
-      "ref": "pkg:npm/fs-minipass@2.1.0",
+      "ref": "pkg:npm/fs-extra@9.1.0",
       "dependsOn": [
-        "pkg:npm/minipass@3.3.6"
+        "pkg:npm/at-least-node@1.0.0",
+        "pkg:npm/graceful-fs@4.2.12",
+        "pkg:npm/jsonfile@6.2.1",
+        "pkg:npm/universalify@2.0.1"
       ]
     },
     {
-      "ref": "pkg:npm/minipass@3.3.6",
+      "ref": "pkg:npm/fs-minipass@2.1.0",
       "dependsOn": [
-        "pkg:npm/yallist@4.0.0"
+        "pkg:npm/minipass@3.3.6"
       ]
     },
     {
@@ -9639,6 +9597,12 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:npm/isbinaryfile@3.0.3",
+      "dependsOn": [
+        "pkg:npm/buffer-alloc@1.2.0"
+      ]
+    },
+    {
       "ref": "pkg:npm/isbinaryfile@4.0.10",
       "dependsOn": []
     },
@@ -9678,7 +9642,16 @@
     },
     {
       "ref": "pkg:npm/jsonfile@4.0.0",
-      "dependsOn": []
+      "dependsOn": [
+        "pkg:npm/graceful-fs@4.2.12"
+      ]
+    },
+    {
+      "ref": "pkg:npm/jsonfile@6.2.1",
+      "dependsOn": [
+        "pkg:npm/graceful-fs@4.2.12",
+        "pkg:npm/universalify@2.0.1"
+      ]
     },
     {
       "ref": "pkg:npm/keyv@4.5.4",
@@ -9733,14 +9706,36 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:npm/mimic-response@3.1.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/minimatch@3.0.4",
+      "dependsOn": [
+        "pkg:npm/brace-expansion@1.1.22"
+      ]
+    },
+    {
       "ref": "pkg:npm/minimatch@3.1.5",
       "dependsOn": [
         "pkg:npm/brace-expansion@1.1.22"
       ]
     },
     {
+      "ref": "pkg:npm/minimatch@5.1.9",
+      "dependsOn": [
+        "pkg:npm/brace-expansion@2.1.8"
+      ]
+    },
+    {
       "ref": "pkg:npm/minimist@1.2.8",
       "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/minipass@3.3.6",
+      "dependsOn": [
+        "pkg:npm/yallist@4.0.0"
+      ]
     },
     {
       "ref": "pkg:npm/minipass@5.0.0",
@@ -9755,6 +9750,10 @@
     },
     {
       "ref": "pkg:npm/mkdirp@1.0.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/ms@2.0.0",
       "dependsOn": []
     },
     {
@@ -9829,8 +9828,8 @@
     {
       "ref": "pkg:npm/read-config-file@6.2.0",
       "dependsOn": [
-        "pkg:npm/dotenv@9.0.2",
         "pkg:npm/dotenv-expand@5.1.0",
+        "pkg:npm/dotenv@9.0.2",
         "pkg:npm/js-yaml@4.3.3",
         "pkg:npm/json5@2.2.3",
         "pkg:npm/lazy-val@1.0.5"
@@ -9880,6 +9879,14 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:npm/semver@7.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/semver@7.8.6",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:npm/semver-compare@1.0.0",
       "dependsOn": []
     },
@@ -9904,10 +9911,6 @@
       "dependsOn": [
         "pkg:npm/semver@7.0.0"
       ]
-    },
-    {
-      "ref": "pkg:npm/semver@7.0.0",
-      "dependsOn": []
     },
     {
       "ref": "pkg:npm/slice-ansi@3.0.0",
@@ -10010,6 +10013,10 @@
     },
     {
       "ref": "pkg:npm/universalify@0.1.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/universalify@2.0.1",
       "dependsOn": []
     },
     {

@@ -3,7 +3,7 @@
 **Version:** 1.4.0  
 **Application:** Drag Knife Calculator  
 **Platform:** Windows 10/11 (x64), Electron 25  
-**Project root:** `C:\dev\projects\dragknife-simulator`
+**Project root:** `C:\dev\projects\drag-knife-calculator`
 
 ---
 
@@ -249,6 +249,8 @@ shading. Compound holes are rendered correctly.
 
 - The same Node.js/npm environment.
 - Electron and electron-builder are installed by `npm install`.
+- Optional: `pandoc` on `PATH` for regenerating `docs/DOCUMENTATION.pdf` during
+  release preparation.
 
 ---
 
@@ -268,7 +270,7 @@ creates desktop and Start Menu shortcuts.
 ### From source
 
 ```powershell
-cd C:\dev\projects\dragknife-simulator
+cd C:\dev\projects\drag-knife-calculator
 npm install
 npm start
 ```
@@ -287,19 +289,41 @@ association.
 
 ---
 
-## 5. Building the Windows Installer
+## 5. Building the Windows Installer and Release Preparation
 
 ```powershell
-cd C:\dev\projects\dragknife-simulator
+cd C:\dev\projects\drag-knife-calculator
 npm install
 npm run dist:win
 ```
+
+For full release preparation:
+
+```powershell
+npm run release
+```
+
+`npm run release` performs:
+
+1. Syntax checks for all main/preload/renderer scripts.
+2. Generates `docs/sbom.cdx.json` from `package-lock.json` and the vendored
+   runtime libraries.
+3. Generates `docs/LICENSE_INFORMATION.md` from `package-lock.json`.
+4. Regenerates `docs/DOCUMENTATION.pdf` from `docs/DOCUMENTATION.md` when
+   `pandoc` is available (otherwise it warns and skips).
+5. Builds the Windows installer and verifies the expected artifacts.
+
+Use `npm run release -- --skip-build` for metadata/documentation only or
+`--skip-docs` to skip PDF generation. Individual steps are available as
+`npm run generate:sbom`, `npm run generate:license`, `npm run docs:pdf` and
+`npm run check`.
 
 Output:
 
 ```text
 dist\Drag-Knife-Calculator-Setup-<version>.exe
 dist\Drag-Knife-Calculator-Setup-<version>.exe.blockmap
+dist\latest.yml
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
@@ -310,8 +334,7 @@ dist\Drag-Knife-Calculator-Setup-1.4.0.exe
 ```
 
 The packaging configuration is in `package.json` (`build` section). The build
-uses `build\icon.ico` and packages `main.js`, `preload.js`, `renderer/**/*`,
-`assets/**/*` and `package.json`.
+uses `build\icon.ico` and packages `src/**/*`, `LICENSE` and `package.json`.
 
 ---
 
@@ -328,7 +351,7 @@ uses `build\icon.ico` and packages `main.js`, `preload.js`, `renderer/**/*`,
    Use **Follow Knife** to inspect corners and the blade-tip path.
 7. Save or copy the G-code from the output panel.
 
-A bundled sample is available at `assets\sample-rectangle.svg`.
+A bundled sample is available at `samples\rectangle.svg`.
 
 ---
 
@@ -572,7 +595,7 @@ cut trail so the tip remains understandable when cutting at full depth.
 
 The 2D view is a Paper.js canvas preview.
 
-![2D Toolpath view](docs/screenshots/2d-toolpath.png)
+![2D Toolpath view](screenshots/2d-toolpath.png)
 
 - **Pan**: drag with the left mouse button (or use the view controls).
 - **Zoom**: mouse wheel, and the **-** / **+** buttons.
@@ -588,9 +611,9 @@ The 2D view is a Paper.js canvas preview.
   along the path to move the entry point.
 - The current material boundary and grid are drawn for reference.
 
-![Cut order panel](docs/screenshots/2d-cut-order.png)
+![Cut order panel](screenshots/2d-cut-order.png)
 
-![Overcut and lead controls](docs/screenshots/2d-overcut.png)
+![Overcut and lead controls](screenshots/2d-overcut.png)
 
 ---
 
@@ -598,9 +621,9 @@ The 2D view is a Paper.js canvas preview.
 
 Open the **3D Cut Simulator** tab (`Ctrl+2`).
 
-![3D Cut Simulator overview](docs/screenshots/3d-overview.png)
+![3D Cut Simulator overview](screenshots/3d-overview.png)
 
-![Follow Knife swivel arc](docs/screenshots/3d-follow-knife.png)
+![Follow Knife swivel arc](screenshots/3d-follow-knife.png)
 
 ### Colour legend
 
@@ -861,54 +884,86 @@ Close any running **Drag Knife Calculator** processes, especially
 ## 17. Project Structure
 
 ```text
-C:\dev\projects\dragknife-simulator\
+C:\dev\projects\drag-knife-calculator\
 ├── .gitignore
 ├── LICENSE
 ├── README.md
-├── DOCUMENTATION.md          This manual
-├── DOCUMENTATION.pdf         Printable version of this manual
 ├── package.json              Electron scripts and electron-builder configuration
 ├── package-lock.json
-├── main.js                   Electron main process
-├── preload.js                Context-isolated preload bridge (window.api)
-├── renderer/
-│   ├── index.html            Application markup and UI
-│   ├── styles.css            Desktop dark theme
-│   ├── app.js                UI, profiles, file handling, settings persistence
-│   ├── converter.js          Paper.js SVG import, path conversion, G-code
-│   └── simulator3d.js        Three.js 3D simulator, solver, kinematic model
-├── assets/
-│   ├── icon.png              Application icon
-│   ├── icon-512.png          Large icon
-│   ├── paper-full.js         Paper.js library
-│   ├── three.min.js          Three.js library
-│   ├── THREE-LICENSE.txt     Three.js license
-│   └── sample-rectangle.svg  Bundled sample artwork
+├── src/
+│   ├── main/
+│   │   ├── main.js           Electron main process
+│   │   └── preload.js        Context-isolated preload bridge (window.api)
+│   ├── renderer/
+│   │   ├── index.html        Application markup and UI
+│   │   ├── js/
+│   │   │   ├── app.js        UI, profiles, file handling, settings persistence
+│   │   │   ├── converter.js  Paper.js SVG import, path conversion, G-code
+│   │   │   └── simulator-3d.js Three.js 3D simulator, solver, kinematic model
+│   │   ├── styles/
+│   │   │   └── main.css      Desktop dark theme
+│   │   └── vendor/
+│   │       ├── paper-full.js Paper.js library
+│   │       ├── three.min.js  Three.js library
+│   │       └── THREE-LICENSE.txt Three.js license
+│   └── assets/
+│       └── icons/
+│           ├── icon.png      Application icon
+│           └── icon-512.png  Large icon
+├── samples/
+│   ├── rectangle.svg         Basic sample artwork
+│   ├── multiple-objects.svg  Nested multi-object sample
+│   ├── overcut-fills.svg     Lead-in/out and SVG fill sample
+│   └── exported-project.svg  Exported toolpath with embedded project metadata
+├── scripts/
+│   ├── lib/
+│   │   ├── runtime-info.js   Shared package/vendor runtime metadata reader
+│   │   └── print-pdf.js      Electron helper for documentation PDF printing
+│   ├── generate-sbom.js      CycloneDX SBOM generator
+│   ├── generate-license-info.js License report generator
+│   ├── generate-documentation.js Documentation PDF generator
+│   └── release.js            Release preparation orchestrator
 ├── build/
 │   └── icon.ico              Windows executable/installer icon
+├── docs/
+│   ├── DOCUMENTATION.md      This manual
+│   ├── DOCUMENTATION.pdf     Printable version of this manual
+│   ├── documentation.css     Styling used for DOCUMENTATION.pdf
+│   ├── LICENSE_INFORMATION.md License summary
+│   ├── sbom.cdx.json         CycloneDX SBOM
+│   └── screenshots/          Documentation screenshots
+├── AGENTS.md                 Build, release and development guide for AI agents
+├── .editorconfig             Editor formatting defaults
 ├── node_modules/             Generated by npm install (not committed)
 └── dist/                     Generated installer and unpacked app (not committed)
 ```
 
 ### File responsibilities
 
-- **`main.js`** — creates the Electron BrowserWindow with `contextIsolation:
+- **`src/main/main.js`** — creates the Electron BrowserWindow with `contextIsolation:
   true`, `nodeIntegration: false` and `sandbox: true`; registers IPC handlers
   for open/save dialogs, clipboard, application info and menu actions; sets up
   the application menu and file opening.
-- **`preload.js`** — safely exposes `window.api` for renderer IPC calls.
-- **`renderer/index.html`** — application layout: toolbar, sidebar, view tabs,
+- **`src/main/preload.js`** — safely exposes `window.api` for renderer IPC calls.
+- **`src/renderer/index.html`** — application layout: toolbar, sidebar, view tabs,
   2D/3D views, G-code output.
-- **`renderer/styles.css`** — layout and visual theme, including 3D HUD and
+- **`src/renderer/styles/main.css`** — layout and visual theme, including 3D HUD and
   warning styles.
-- **`renderer/app.js`** — wires UI controls to the converter, manages profiles
+- **`src/renderer/js/app.js`** — wires UI controls to the converter, manages profiles
   and persistent settings, calibration pattern, drag/drop and IPC.
-- **`renderer/converter.js`** — Paper.js SVG import and normalization, path
+- **`src/renderer/js/converter.js`** — Paper.js SVG import and normalization, path
   sorting, drag-knife offsetting, corner arcs, G-code generation, reference
   polylines and SVG export.
-- **`renderer/simulator3d.js`** — G-code parser, duration model, contour
+- **`src/renderer/js/simulator-3d.js`** — G-code parser, duration model, contour
   solver, trailing-blade kinematics, Three.js scene and animation, playback
   controls, HUD and warnings.
+- **`scripts/release.js`** — release preparation orchestrator (checks, SBOM,
+  license report, documentation PDF and installer build).
+- **`scripts/generate-sbom.js`** — generates `docs/sbom.cdx.json` from the lockfile
+  and vendored runtime libraries.
+- **`scripts/generate-license-info.js`** — generates `docs/LICENSE_INFORMATION.md`.
+- **`scripts/generate-documentation.js`** — renders `docs/DOCUMENTATION.pdf` via
+  pandoc and Electron when available.
 
 ---
 
@@ -916,7 +971,7 @@ C:\dev\projects\dragknife-simulator\
 
 ### Process separation
 
-The renderer is sandboxed and cannot access Node.js directly. `preload.js`
+The renderer is sandboxed and cannot access Node.js directly. `src/main/preload.js`
 exposes a minimal API (`window.api`) for file dialogs, save operations,
 clipboard and app info. The main process handles native dialogs and writes
 files.
@@ -986,8 +1041,10 @@ only by the `SWIVEL_SLOWDOWN` display factor.
 ### Testing checklist for changes
 
 - `node --check` for every renderer script.
-- Load `assets\sample-rectangle.svg` and confirm the 2D path and 3D view appear
+- Load `samples\rectangle.svg` and confirm the 2D path and 3D view appear
   without console errors.
+- Run `npm run check` and `npm run release -- --skip-build` to verify generated
+  SBOM, license report and documentation metadata.
 - Test default **Standard** profile and a large custom offset such as 7 mm.
 - Verify the blade tip follows the green contour around curves and corners,
   stays pinned during Z retracts and corner arcs, and does not jump to adjacent
@@ -1047,9 +1104,9 @@ fixes to the drag-knife physics and 3D simulator.
 ## 20. License and Third-party Components
 
 - **Drag Knife Calculator** — MIT License. See `LICENSE`.
-- **Paper.js** — bundled at `assets/paper-full.js`, MIT License.
-- **Three.js** — bundled at `assets/three.min.js`, MIT License; see
-  `assets/THREE-LICENSE.txt`.
+- **Paper.js** — bundled at `src/renderer/vendor/paper-full.js`, MIT License.
+- **Three.js** — bundled at `src/renderer/vendor/three.min.js`, MIT License; see
+  `src/renderer/vendor/THREE-LICENSE.txt`.
 - **Electron** — MIT License; third-party notices are included in the packaged
   application by Electron.
 - **electron-builder** — used for building the Windows NSIS installer.

@@ -3,10 +3,10 @@
 A complete Electron desktop application that converts SVG artwork into
 Mach3-compatible **drag-knife G-code**.
 
-See [DOCUMENTATION.md](DOCUMENTATION.md) for the full user and developer manual
-(the same content is available as [DOCUMENTATION.pdf](DOCUMENTATION.pdf)).
-License details are in [LICENSE_INFORMATION.md](LICENSE_INFORMATION.md) and the
-CycloneDX SBOM is [sbom.cdx.json](sbom.cdx.json).
+See [DOCUMENTATION.md](docs/DOCUMENTATION.md) for the full user and developer manual
+(the same content is available as [DOCUMENTATION.pdf](docs/DOCUMENTATION.pdf)).
+License details are in [LICENSE_INFORMATION.md](docs/LICENSE_INFORMATION.md) and the
+CycloneDX SBOM is [sbom.cdx.json](docs/sbom.cdx.json).
 
 ## Screenshots
 
@@ -243,7 +243,7 @@ wheel, and pan by dragging.
 ## Run from source
 
 ```powershell
-cd C:\dev\projects\dragknife-simulator
+cd C:\dev\projects\drag-knife-calculator
 npm install
 npm start
 ```
@@ -254,11 +254,21 @@ You can also open an SVG directly:
 npm start -- "C:\path\to\drawing.svg"
 ```
 
-## Build Windows installer
+## Build Windows installer and release
 
 ```powershell
 npm run dist:win
 ```
+
+For a complete release preparation (syntax checks, regenerated SBOM and license
+information, documentation PDF when `pandoc` is available, and the Windows
+installer):
+
+```powershell
+npm run release
+```
+
+See [AGENTS.md](AGENTS.md) for the full build, release and verification workflow.
 
 Build output:
 
@@ -273,26 +283,49 @@ the installation directory and creates desktop and Start Menu shortcuts.
 ## Project layout
 
 ```text
-main.js                 Electron main process (window, menu, IPC, dialogs)
-preload.js              Safe bridge for renderer (context isolated)
-renderer/
-  index.html            Application UI
-  styles.css            Dark desktop UI theme
-  app.js                UI bindings, file handling, settings persistence
-  converter.js          Paper.js drag-knife path + G-code engine
-  simulator3d.js        Three.js 3D cut simulator and trailing-blade kinematics
-assets/
-  paper-full.js         Paper.js library
-  three.min.js          Three.js library (MIT)
-  THREE-LICENSE.txt     Three.js license
-  icon.png              Window/application icon
-  sample-rectangle.svg  Sample artwork
-  sample-multiple-objects.svg  Multi-object sample with nested contours and an open path
-  sample-overcut.svg    Filled SVG sample for lead-in/lead-out and fill preview (with compound hole)
+src/
+  main/
+    main.js             Electron main process (window, menu, IPC, dialogs)
+    preload.js          Safe bridge for renderer (context isolated)
+  renderer/
+    index.html          Application UI
+    js/
+      app.js            UI bindings, file handling, settings persistence
+      converter.js      Paper.js drag-knife path + G-code engine
+      simulator-3d.js   Three.js 3D cut simulator and trailing-blade kinematics
+    styles/
+      main.css          Dark desktop UI theme
+    vendor/
+      paper-full.js     Paper.js library
+      three.min.js      Three.js library (MIT)
+      THREE-LICENSE.txt Three.js license
+  assets/
+    icons/
+      icon.png          Window/application icon
+      icon-512.png      Large icon
+samples/
+  rectangle.svg         Basic sample artwork
+  multiple-objects.svg  Multi-object sample with nested contours and an open path
+  overcut-fills.svg     Filled SVG sample for lead-in/lead-out and fill preview
+  exported-project.svg  Exported toolpath SVG with embedded project metadata
+scripts/
+  lib/
+    runtime-info.js     Shared package/vendor runtime metadata reader
+    print-pdf.js        Electron helper for documentation PDF printing
+  generate-sbom.js      CycloneDX SBOM generator
+  generate-license-info.js License report generator
+  generate-documentation.js Documentation PDF generator
+  release.js            Release preparation orchestrator
 build/
   icon.ico              Windows executable / installer icon
+docs/
+  DOCUMENTATION.md      Full user and developer manual
+  DOCUMENTATION.pdf     Printable documentation
+  LICENSE_INFORMATION.md License summary and package license table
+  sbom.cdx.json         CycloneDX SBOM for runtime and build packages
+  screenshots/          Application screenshots used in this README
+  documentation.css     Styling used for DOCUMENTATION.pdf
 dist/                   Built Windows installer and unpacked app (generated)
-sbom.cdx.json           CycloneDX SBOM for runtime and build packages
-LICENSE_INFORMATION.md  License summary and full package license table
-docs/screenshots/       Application screenshots used in this README (2D, cut order, overcut/leads, 3D)
+AGENTS.md               Build, release and development guide for AI agents
+.editorconfig           Editor formatting defaults
 ```

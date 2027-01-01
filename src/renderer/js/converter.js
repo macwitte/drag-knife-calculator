@@ -28,11 +28,6 @@
   }
 
   const OVERCUT_MODES = ['none', 'line', 'extend']
-  const OVERCUT_LABELS = {
-    none: 'None',
-    line: 'On line',
-    extend: 'Extend'
-  }
 
   const SETTING_LIMITS = {
     knife_size: { min: 0.01, max: 50 },
@@ -898,19 +893,6 @@
       }
     })
     return copyGeometryStyle(geom, { closed: !!geom.closed, segments: segments })
-  }
-
-  function paperPathToGeometry (path) {
-    const segments = []
-    for (let i = 0; i < path.segments.length; i++) {
-      const s = path.segments[i]
-      segments.push({
-        point: [s.point.x, s.point.y],
-        handleIn: [s.handleIn.x, s.handleIn.y],
-        handleOut: [s.handleOut.x, s.handleOut.y]
-      })
-    }
-    return { closed: !!path.closed, segments: segments }
   }
 
   function paperPathToPolyline (path, maxStep) {

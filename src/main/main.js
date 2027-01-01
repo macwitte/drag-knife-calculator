@@ -39,8 +39,8 @@ async function sendFileOpen (filePath) {
 }
 
 function createWindow () {
-  const iconPng = path.join(__dirname, 'assets', 'icon.png')
-  const iconIco = path.join(__dirname, 'build', 'icon.ico')
+  const iconPng = path.join(__dirname, '..', 'assets', 'icons', 'icon.png')
+  const iconIco = path.join(__dirname, '..', '..', 'build', 'icon.ico')
 
   mainWindow = new BrowserWindow({
     width: 1480,
@@ -59,7 +59,7 @@ function createWindow () {
     }
   })
 
-  mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'))
+  mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show()
