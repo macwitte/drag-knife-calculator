@@ -59,6 +59,11 @@
   let source = null // { materialWidth, materialHeight, paths: normalized unmirrored geometries, fileName }
   let fileName = ''
   let warnings = []
+  let projectRestored = false
+
+  const PROJECT_METADATA_ID = 'dragknife-project'
+  const PROJECT_FORMAT = 'drag-knife-calculator-project'
+  const PROJECT_VERSION = 1
 
   let backgroundLayer = null
   let gridLayer = null
@@ -296,14 +301,193 @@
     return result
   }
 
+  function xmlEscape (value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+  }
+
+  function sanitizeLeadOverrideMap (raw) {
+    const out = {}
+    if (!raw || typeof raw !== 'object') return out
+    Object.keys(raw).forEach(function (id) {
+      const value = raw[id]
+      if (!value || typeof value !== 'object') return
+      const entry = {}
+      if (typeof value.type === 'string' && OVERCUT_MODES.indexOf(value.type) >= 0) {
+        entry.type = value.type
+      }
+      if (value.length !== undefined && value.length !== null) {
+        const n = Number(value.length)
+        if (Number.isFinite(n) && n >= 0) entry.length = n
+      }
+      if (Object.keys(entry).length) out[String(id)] = entry
+    })
+    return out
+  }
+
+  function cloneLeadOverrideMap (raw) {
+    const out = {}
+    if (!raw || typeof raw !== 'object') return out
+    Object.keys(raw).forEach(function (id) {
+      const value = raw[id]
+      if (!value || typeof value !== 'object') return
+      const entry = {}
+      if (value.type) entry.type = value.type
+      if (value.length !== undefined && value.length !== null) entry.length = value.length
+      if (Object.keys(entry).length) out[id] = entry
+    })
+    return out
+  }
+
+  function sanitizeOrder (raw) {
+    if (!Array.isArray(raw)) return null
+    const list = raw.filter(function (id) { return typeof id === 'string' && id.length > 0 })
+    return list.length ? list : null
+  }
+
+  function extractProjectMetadata (svgText) {
+    if (!svgText || svgText.indexOf(PROJECT_METADATA_ID) < 0) return null
+    try {
+      const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml')
+      if (!doc || doc.getElementsByTagName('parsererror').length) return null
+      const meta = doc.getElementById(PROJECT_METADATA_ID) ||
+        doc.querySelector('[id="' + PROJECT_METADATA_ID + '"]')
+      if (!meta) return null
+      const raw = (meta.textContent || '').trim()
+      if (!raw) return null
+      const data = JSON.parse(raw)
+      if (!data || data.format !== PROJECT_FORMAT) return null
+      return data
+    } catch (err) {
+      return null
+    }
+  }
+
+  function hashString (value) {
+    const str = String(value || '')
+    let h1 = 0xdeadbeef ^ 0
+    let h2 = 0x41c6ce57 ^ 0
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i)
+      h1 = Math.imul(h1 ^ ch, 2654435761)
+      h2 = Math.imul(h2 ^ ch, 1597334677)
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+      Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+      Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+    return (h2 >>> 0).toString(16).padStart(8, '0') +
+      (h1 >>> 0).toString(16).padStart(8, '0')
+  }
+
+  // Canonical signature of the SVG payload excluding embedded project
+  // metadata. It ignores formatting/comments but changes whenever elements,
+  // attributes, geometry or ordering in the SVG are modified.
+  function svgContentSignature (svgText) {
+    if (typeof svgText !== 'string') return ''
+    try {
+      const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml')
+      if (!doc || doc.getElementsByTagName('parsererror').length) return svgText
+      const root = doc.documentElement
+      if (!root) return svgText
+      const parts = []
+      function walk (node) {
+        if (!node) return
+        if (node.nodeType === 1) {
+          const id = node.getAttribute ? node.getAttribute('id') : null
+          if (id === PROJECT_METADATA_ID) return
+          const tag = node.nodeName.toLowerCase()
+          const attrs = []
+          if (node.attributes) {
+            for (let i = 0; i < node.attributes.length; i++) {
+              const attr = node.attributes[i]
+              attrs.push(attr.name + '=' + attr.value)
+            }
+          }
+          attrs.sort()
+          parts.push('<' + tag + ' ' + attrs.join(' ') + '>')
+          const children = node.childNodes || []
+          for (let i = 0; i < children.length; i++) walk(children[i])
+          parts.push('</' + tag + '>')
+        } else if (node.nodeType === 3) {
+          const text = String(node.nodeValue || '').replace(/\s+/g, ' ').trim()
+          if (text) parts.push(text)
+        }
+      }
+      walk(root)
+      return parts.join('')
+    } catch (err) {
+      return svgText
+    }
+  }
+
+  function svgContentHash (svgText) {
+    return hashString(svgContentSignature(svgText))
+  }
+
+  function stripProjectMetadata (svgText) {
+    try {
+      const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml')
+      if (!doc || doc.getElementsByTagName('parsererror').length) return svgText
+      const meta = doc.getElementById(PROJECT_METADATA_ID) ||
+        doc.querySelector('[id="' + PROJECT_METADATA_ID + '"]')
+      if (!meta || !meta.parentNode) return svgText
+      meta.parentNode.removeChild(meta)
+      return new XMLSerializer().serializeToString(doc)
+    } catch (err) {
+      return svgText
+    }
+  }
+
   function loadSvgText (svgText, name) {
     if (!paperReady) throw new Error('Converter is not initialized')
     if (typeof svgText !== 'string' || !svgText.trim()) {
       throw new Error('The SVG file is empty.')
     }
 
-    const prepared = normalizeSvgForImport(svgText)
+    const rawProjectMeta = extractProjectMetadata(svgText)
+    let projectMeta = null
+    let projectWarning = ''
+    if (rawProjectMeta) {
+      const hasSource = typeof rawProjectMeta.sourceSvg === 'string' && rawProjectMeta.sourceSvg.trim().length > 0
+      const storedHash = typeof rawProjectMeta.contentHash === 'string' ? rawProjectMeta.contentHash : ''
+      const currentHash = storedHash ? svgContentHash(svgText) : ''
+      const sourceHash = hasSource ? hashString(rawProjectMeta.sourceSvg) : ''
+      const storedSourceHash = typeof rawProjectMeta.sourceSvgHash === 'string'
+        ? rawProjectMeta.sourceSvgHash
+        : ''
+      const versionOk = rawProjectMeta.version === undefined ||
+        (typeof rawProjectMeta.version === 'number' && rawProjectMeta.version <= PROJECT_VERSION)
+      if (!versionOk) {
+        projectWarning = 'Stored settings were ignored because the SVG project metadata version is not supported.'
+      } else if (!storedHash) {
+        projectWarning = 'Stored settings were ignored because the SVG project metadata is incomplete.'
+      } else if (storedHash !== currentHash) {
+        projectWarning = 'Stored settings were ignored because the SVG content changed since export.'
+      } else if (!hasSource) {
+        projectWarning = 'Stored settings were ignored because the embedded source artwork is missing.'
+      } else if (storedSourceHash && storedSourceHash !== sourceHash) {
+        projectWarning = 'Stored settings were ignored because the embedded source artwork changed.'
+      } else {
+        projectMeta = rawProjectMeta
+      }
+    }
+
+    let importSvgText = svgText
+    if (projectMeta) {
+      importSvgText = projectMeta.sourceSvg
+      if (projectMeta.settings && typeof projectMeta.settings === 'object') {
+        settings = normalizeSettings(Object.assign({}, DEFAULT_SETTINGS, projectMeta.settings))
+      }
+    } else if (rawProjectMeta) {
+      importSvgText = stripProjectMetadata(svgText)
+    }
+
+    const prepared = normalizeSvgForImport(importSvgText)
     warnings = prepared.warnings
+    if (projectWarning) warnings.push(projectWarning)
 
     let imported = null
     try {
@@ -357,7 +541,8 @@
       materialWidth: width,
       materialHeight: height,
       paths: normalizedPaths,
-      fileName: name || ''
+      fileName: name || '',
+      rawSvgText: importSvgText
     }
     fileName = name || ''
     viewState.fitted = false
@@ -368,6 +553,19 @@
     pathLeadInOverrides = {}
     solverPolylines = []
     leadOverlayPolylines = { leadIns: [], leadOuts: [] }
+    projectRestored = false
+
+    if (projectMeta) {
+      projectRestored = true
+      if (projectMeta.order !== undefined) pathOrder = sanitizeOrder(projectMeta.order)
+      if (typeof projectMeta.orderLabel === 'string' && projectMeta.orderLabel.trim()) {
+        orderLabel = projectMeta.orderLabel
+      } else if (pathOrder) {
+        orderLabel = 'Custom'
+      }
+      pathLeadOutOverrides = sanitizeLeadOverrideMap(projectMeta.pathLeadOutOverrides)
+      pathLeadInOverrides = sanitizeLeadOverrideMap(projectMeta.pathLeadInOverrides)
+    }
 
     rebuild()
     fitToView()
@@ -388,6 +586,7 @@
     pathLeadInOverrides = {}
     solverPolylines = []
     leadOverlayPolylines = { leadIns: [], leadOuts: [] }
+    projectRestored = false
     if (paperReady) {
       project.clear()
       backgroundLayer = gridLayer = originLayer = ghostLayer = pathLayer = leadOutLayer = arcLayer = null
@@ -2683,7 +2882,8 @@
       hasSource: !!source,
       warnings: warnings.slice(),
       order: getOrderInfo(),
-      orderLabel: orderLabel
+      orderLabel: orderLabel,
+      projectRestored: projectRestored
     }
   }
 
@@ -2732,6 +2932,27 @@
       if (d) svg += '    <path d="' + d + '"/>\n'
     }
     svg += '  </g>\n</svg>\n'
+
+    const projectPayload = {
+      format: PROJECT_FORMAT,
+      version: PROJECT_VERSION,
+      createdAt: new Date().toISOString(),
+      contentHash: svgContentHash(svg),
+      settings: getSettings(),
+      order: Array.isArray(pathOrder) ? pathOrder.slice() : null,
+      orderLabel: orderLabel,
+      pathLeadOutOverrides: cloneLeadOverrideMap(pathLeadOutOverrides),
+      pathLeadInOverrides: cloneLeadOverrideMap(pathLeadInOverrides),
+      sourceSvg: typeof source.rawSvgText === 'string' ? source.rawSvgText : '',
+      sourceSvgHash: hashString(typeof source.rawSvgText === 'string' ? source.rawSvgText : '')
+    }
+    const metadataLine = '  <metadata id="' + PROJECT_METADATA_ID + '">' +
+      xmlEscape(JSON.stringify(projectPayload)) + '</metadata>\n'
+    const firstLineEnd = svg.indexOf('\n')
+    const secondLineEnd = firstLineEnd >= 0 ? svg.indexOf('\n', firstLineEnd + 1) : -1
+    if (secondLineEnd >= 0) {
+      return svg.slice(0, secondLineEnd + 1) + metadataLine + svg.slice(secondLineEnd + 1)
+    }
     return svg
   }
 

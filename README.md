@@ -147,6 +147,12 @@ Features:
   viewBox and preserveAspectRatio handling; warning for ignored text or images
 - Copy G-code, save G-code (`.tap`, `.nc`, `.gcode`, `.txt`)
 - Export generated toolpath as clean SVG in millimetres
+- Project metadata embedded in exported SVG
+  - Stores current settings, cut order, per-path lead-in/lead-out overrides and
+    the original source artwork in a `<metadata id="dragknife-project">` block
+  - Reopening the exported SVG restores the project settings and editable artwork
+  - Content hashes verify the SVG and embedded source are unchanged; if the SVG
+    was modified externally, stored settings are ignored safely with a warning
 - Settings persistence between launches
 - Windows NSIS installer configuration (x64)
 

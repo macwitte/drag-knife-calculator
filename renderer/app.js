@@ -857,10 +857,19 @@
 
   function loadSvgContent (svgText, name) {
     try {
+      cancelPendingInput()
+      selectedPathId = null
       converter.loadSvgText(svgText, name)
       const state = converter.getState()
+      setInputValues(state.settings)
+      syncOrderVisibilityControls(state.settings)
+      syncOvercutUi(state.settings)
+      updateProfileUi(state.settings)
+      scheduleSettingsSave(state.settings)
       if (state.warnings && state.warnings.length) {
         showToast('Loaded ' + (name || 'SVG') + '. Note: ' + state.warnings.join(' '), 'warning')
+      } else if (state.projectRestored) {
+        showToast('Loaded ' + (name || 'SVG') + ' with stored settings, cut order and lead-ins.', 'success')
       } else if (name) {
         showToast('Loaded ' + name, 'success')
       }

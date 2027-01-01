@@ -318,7 +318,7 @@ A bundled sample is available at `assets\sample-rectangle.svg`.
 ### Title bar and top actions
 
 - **Open SVG** — load an SVG file into the converter.
-- **Export SVG** — save the compensated toolpath as a clean SVG in millimetres.
+- **Export SVG** - save the compensated toolpath as a clean SVG in millimetres, with embedded project metadata for round-trip loading.
 - **Save G-code** — save the generated G-code (`.tap`, `.nc`, `.gcode`, `.txt`).
 - **Copy** — copy the generated G-code to the clipboard.
 - A version badge appears beside the subtitle, for example `v1.3.1`.
@@ -706,11 +706,33 @@ The file header includes:
 - Move, rotation and cut depths.
 - Precision, curve quality and angle threshold.
 
-### Toolpath SVG
+### Toolpath SVG and embedded project data
 
 **Export SVG** (`Ctrl+Shift+S`) writes the compensated toolpath as a clean SVG
 in millimetres, using the current material size and path geometry. This is
 useful for inspecting or importing the toolpath into another application.
+
+The exported SVG also contains a standard XML `<metadata id="dragknife-project">`
+element with a JSON project payload:
+
+- all current converter/machine/quality settings,
+- the current cut order and order label,
+- per-path lead-in/lead-out type and length overrides,
+- the original source artwork text, so the file remains editable on reload,
+- content hashes of the SVG payload and embedded source artwork.
+
+When an exported SVG is opened again in the app, the metadata is validated:
+if the SVG payload hash matches (ignoring formatting/comments and the metadata
+element itself) and the embedded source hash matches, the stored settings, cut
+order, overrides and original artwork are restored. The restored settings also
+update the UI and are saved to the app settings store.
+
+If the SVG geometry or embedded source was changed externally, the stored
+project data is treated as stale and ignored, the current SVG is loaded as a
+normal SVG using the current app settings, and a warning toast explains that
+the stored settings were ignored. This prevents stale path order or lead-in
+overrides from breaking a modified SVG. Other SVG applications can ignore the
+metadata element without affecting the visible toolpath geometry.
 
 ---
 
