@@ -1,7 +1,7 @@
 {
   "name": "drag-knife-calculator",
   "productName": "Drag Knife Calculator",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Convert SVG artwork into Mach3 drag-knife G-code with preview, settings and export.",
   "main": "src/main/main.js",
   "author": "Markus Witte",
@@ -19,8 +19,13 @@
     "dist:win": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "25.1.0",
-    "electron-builder": "23.6.0"
+    "electron": "45.8.3",
+    "electron-builder": "26.18.1"
+  },
+  "overrides": {
+    "tar": "8.2.4",
+    "minimatch": "11.0.33",
+    "semver": "7.8.6"
   },
   "build": {
     "appId": "com.mwi.drag-knife-calculator",
@@ -28,6 +33,14 @@
     "artifactName": "Drag-Knife-Calculator-Setup-${version}.${ext}",
     "directories": {
       "output": "dist"
+    },
+    "electronFuses": {
+      "enableCookieEncryption": true,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "enableNodeCliInspectArguments": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "runAsNode": false,
+      "onlyLoadAppFromAsar": true
     },
     "files": [
       "src/**/*",

@@ -15548,7 +15548,8 @@ new function() {
 			rootSize = paper.getView().getSize();
 			rootSize = getSize(node, null, null, true) || rootSize;
 			container = SvgElement.create('svg', {
-				style: 'stroke-width: 1px; stroke-miterlimit: 10'
+				'stroke-width': '1',
+				'stroke-miterlimit': '10'
 			});
 			parent = node.parentNode;
 			next = node.nextSibling;
@@ -15852,37 +15853,10 @@ Base.exports.PaperScript = function() {
   for (var kw in keywordTypes) exports.tokTypes["_" + kw] = keywordTypes[kw];
 
   function makePredicate(words) {
-	words = words.split(" ");
-	var f = "", cats = [];
-	out: for (var i = 0; i < words.length; ++i) {
-	  for (var j = 0; j < cats.length; ++j)
-		if (cats[j][0].length == words[i].length) {
-		  cats[j].push(words[i]);
-		  continue out;
-		}
-	  cats.push([words[i]]);
-	}
-	function compareTo(arr) {
-	  if (arr.length == 1) return f += "return str === " + JSON.stringify(arr[0]) + ";";
-	  f += "switch(str){";
-	  for (var i = 0; i < arr.length; ++i) f += "case " + JSON.stringify(arr[i]) + ":";
-	  f += "return true}return false;";
-	}
-
-	if (cats.length > 3) {
-	  cats.sort(function(a, b) {return b.length - a.length;});
-	  f += "switch(str.length){";
-	  for (var i = 0; i < cats.length; ++i) {
-		var cat = cats[i];
-		f += "case " + cat[0].length + ":";
-		compareTo(cat);
-	  }
-	  f += "}";
-
-	} else {
-	  compareTo(words);
-	}
-	return new Function("str", f);
+	// CSP hardening: build a lookup predicate without eval / new Function.
+	var list = words.split(" "), set = Object.create(null);
+	for (var i = 0; i < list.length; ++i) set[list[i]] = true;
+	return function(str) { return set[str] === true; };
   }
 
   var isReservedWord3 = makePredicate("abstract boolean byte char class double enum export extends final float goto implements import int interface long native package private protected public short static super synchronized throws transient volatile");

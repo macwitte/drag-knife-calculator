@@ -1,8 +1,12 @@
 'use strict'
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell, clipboard } = require('electron')
+const { app, BrowserWindow, Menu, dialog, ipcMain, clipboard, session } = require('electron')
 const fs = require('fs')
 const path = require('path')
+const { pathToFileURL } = require('url')
+
+const RENDERER_INDEX_PATH = path.join(__dirname, '..', 'renderer', 'index.html')
+const RENDERER_URL = pathToFileURL(RENDERER_INDEX_PATH).href
 
 let mainWindow = null
 let pendingFilePath = null
@@ -12,10 +16,43 @@ function findSvgArgument (argv) {
     const arg = argv[i]
     if (!arg || arg.startsWith('-')) continue
     if (arg.toLowerCase().endsWith('.svg') && fs.existsSync(arg)) {
-      return path.resolve(arg)
+      try {
+        if (fs.statSync(arg).isFile()) return path.resolve(arg)
+      } catch (err) {
+        // Ignore inaccessible command-line arguments.
+      }
     }
   }
   return null
+}
+
+function isTrustedSender (event) {
+  if (!event || !mainWindow || mainWindow.isDestroyed()) return false
+  if (event.sender !== mainWindow.webContents) return false
+  const frame = event.senderFrame
+  if (!frame || frame !== mainWindow.webContents.mainFrame) return false
+  return frame.url === RENDERER_URL
+}
+
+function requireTrustedSender (event) {
+  if (!isTrustedSender(event)) {
+    throw new Error('Unauthorized IPC sender')
+  }
+}
+
+function sanitizeDefaultName (value, fallback) {
+  const raw = typeof value === 'string' ? value : ''
+  const base = path.basename(raw.replace(/\\/g, '/'))
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .replace(/[. ]+$/g, '')
+    .trim()
+  return base || fallback
+}
+
+function validateSavePayload (payload) {
+  if (!payload || typeof payload !== 'object') return null
+  if (typeof payload.content !== 'string') return null
+  return payload
 }
 
 async function readSvgFile (filePath) {
@@ -40,8 +77,7 @@ async function sendFileOpen (filePath) {
 
 function createWindow () {
   const iconIco = path.join(__dirname, '..', 'assets', 'icons', 'icon.ico')
-
-  mainWindow = new BrowserWindow({
+  const windowOptions = {
     width: 1480,
     height: 940,
     minWidth: 1080,
@@ -49,16 +85,25 @@ function createWindow () {
     show: false,
     backgroundColor: '#0b1220',
     title: 'Drag Knife Calculator',
-    icon: !app.isPackaged && fs.existsSync(iconIco) ? iconIco : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      nodeIntegrationInWorker: false,
+      nodeIntegrationInSubFrames: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
+      spellcheck: false
     }
-  })
+  }
+  if (!app.isPackaged && fs.existsSync(iconIco)) {
+    windowOptions.icon = iconIco
+  }
+  mainWindow = new BrowserWindow(windowOptions)
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'))
+  mainWindow.loadFile(RENDERER_INDEX_PATH)
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show()
@@ -71,11 +116,17 @@ function createWindow () {
     }
   })
 
-  // Open external links in the system browser instead of a new Electron window.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url)
-    return { action: 'deny' }
+  // Keep the window locked to the local application page.
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url !== RENDERER_URL) event.preventDefault()
   })
+  mainWindow.webContents.on('will-redirect', (event, url) => {
+    if (url !== RENDERER_URL) event.preventDefault()
+  })
+  mainWindow.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault()
+  })
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
 
   mainWindow.on('closed', () => {
     mainWindow = null
@@ -152,14 +203,15 @@ function buildMenu () {
           label: 'Reset Settings to Defaults',
           accelerator: 'CmdOrCtrl+R',
           click: () => sendMenuAction('reset-settings')
-        },
+        }
+      ].concat(app.isPackaged ? [] : [
         { type: 'separator' },
         { role: 'toggleDevTools' },
         {
           role: 'reload',
           accelerator: 'F5'
         }
-      ]
+      ])
     },
     {
       label: 'Help',
@@ -181,7 +233,8 @@ function buildMenu () {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
-ipcMain.handle('open-svg-dialog', async () => {
+ipcMain.handle('open-svg-dialog', async (event) => {
+  requireTrustedSender(event)
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Open SVG',
     properties: ['openFile'],
@@ -201,7 +254,10 @@ ipcMain.handle('open-svg-dialog', async () => {
 })
 
 ipcMain.handle('save-gcode', async (event, payload) => {
-  const defaultName = (payload && payload.defaultName) || 'dragknife.gcode'
+  requireTrustedSender(event)
+  const data = validateSavePayload(payload)
+  if (!data) return { canceled: false, error: 'Invalid save request.' }
+  const defaultName = sanitizeDefaultName(data.defaultName, 'dragknife.gcode')
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save G-code',
     defaultPath: path.join(app.getPath('documents'), defaultName),
@@ -213,7 +269,7 @@ ipcMain.handle('save-gcode', async (event, payload) => {
   })
   if (result.canceled || !result.filePath) return { canceled: true }
   try {
-    await fs.promises.writeFile(result.filePath, payload.content, 'utf8')
+    await fs.promises.writeFile(result.filePath, data.content, 'utf8')
     return { canceled: false, filePath: result.filePath }
   } catch (err) {
     return { canceled: false, error: String(err.message || err) }
@@ -221,7 +277,10 @@ ipcMain.handle('save-gcode', async (event, payload) => {
 })
 
 ipcMain.handle('save-svg', async (event, payload) => {
-  const defaultName = (payload && payload.defaultName) || 'dragknife-preview.svg'
+  requireTrustedSender(event)
+  const data = validateSavePayload(payload)
+  if (!data) return { canceled: false, error: 'Invalid save request.' }
+  const defaultName = sanitizeDefaultName(data.defaultName, 'dragknife-preview.svg')
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Export SVG',
     defaultPath: path.join(app.getPath('documents'), defaultName),
@@ -233,7 +292,7 @@ ipcMain.handle('save-svg', async (event, payload) => {
   })
   if (result.canceled || !result.filePath) return { canceled: true }
   try {
-    await fs.promises.writeFile(result.filePath, payload.content, 'utf8')
+    await fs.promises.writeFile(result.filePath, data.content, 'utf8')
     return { canceled: false, filePath: result.filePath }
   } catch (err) {
     return { canceled: false, error: String(err.message || err) }
@@ -241,11 +300,13 @@ ipcMain.handle('save-svg', async (event, payload) => {
 })
 
 ipcMain.handle('copy-text', (event, text) => {
+  requireTrustedSender(event)
   clipboard.writeText(String(text || ''))
   return true
 })
 
-ipcMain.handle('app-info', () => {
+ipcMain.handle('app-info', (event) => {
+  requireTrustedSender(event)
   return {
     name: app.getName(),
     version: app.getVersion()
@@ -271,7 +332,19 @@ if (!gotLock) {
     else pendingFilePath = filePath
   })
 
+  app.on('web-contents-created', (event, contents) => {
+    contents.on('will-attach-webview', (e) => e.preventDefault())
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  })
+
   app.whenReady().then(() => {
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+      callback(false)
+    })
+    session.defaultSession.setPermissionCheckHandler(() => false)
+    if (typeof session.defaultSession.setDevicePermissionHandler === 'function') {
+      session.defaultSession.setDevicePermissionHandler(() => false)
+    }
     pendingFilePath = findSvgArgument(process.argv)
     buildMenu()
     createWindow()

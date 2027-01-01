@@ -6,10 +6,10 @@ const path = require('path')
 const ROOT_DIR = path.resolve(__dirname, '..', '..')
 
 const ELECTRON_RUNTIME = {
-  '25.1.0': {
-    chrome: '114.0.5735.106',
-    node: '18.15.0',
-    v8: '11.4.183.19-electron.0'
+  '45.8.3': {
+    chrome: '156.0.8078.159',
+    node: '24.24.0',
+    v8: '15.6.75.113-electron.c7ba4130c1049e77'
   }
 }
 

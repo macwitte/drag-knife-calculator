@@ -92,6 +92,8 @@
   let orderInfo = []
   let orderLabelsEl = null
   let orderLabelEls = []
+  let orderLabelStyleSheet = null
+  let orderLabelStyleSheetChecked = false
   let pathLeadOutOverrides = {} // path id -> { type?: 'none'|'line'|'extend', length?: number }
   let pathLeadInOverrides = {} // path id -> { type?: 'none'|'line'|'extend', length?: number }
   let pathEntryOffsets = {} // closed path id -> manual entry arc offset in mm
@@ -3135,16 +3137,33 @@
     updateOrderLabels()
   }
 
+  function getOrderLabelStyleSheet () {
+    if (orderLabelStyleSheet || orderLabelStyleSheetChecked) return orderLabelStyleSheet
+    orderLabelStyleSheetChecked = true
+    try {
+      if (typeof CSSStyleSheet !== 'function' || !document.adoptedStyleSheets) return null
+      orderLabelStyleSheet = new CSSStyleSheet()
+      document.adoptedStyleSheets = document.adoptedStyleSheets.concat(orderLabelStyleSheet)
+    } catch (err) {
+      orderLabelStyleSheet = null
+    }
+    return orderLabelStyleSheet
+  }
+
   function renderOrderLabels () {
     if (!orderLabelsEl) return
     while (orderLabelsEl.firstChild) orderLabelsEl.removeChild(orderLabelsEl.firstChild)
     orderLabelEls = []
+    const sheet = getOrderLabelStyleSheet()
+    if (sheet) sheet.replaceSync('')
     if (!source || !settings.show_order) return
 
     orderInfo.forEach(function (info) {
+      const key = 'ol' + info.index
       const el = document.createElement('div')
       el.className = 'order-label' + (info.isBorder ? ' border' : '')
       el.dataset.pathId = info.id
+      el.dataset.styleKey = key
       el.title = info.label + ' · cut #' + info.index + ' · click to edit lead-out'
       el.addEventListener('click', function (e) {
         e.stopPropagation()
@@ -3156,30 +3175,48 @@
       num.textContent = String(info.index)
       el.appendChild(num)
 
-      function setArrow (arrowEl, tan, offsetPx) {
+      let posRule = null
+      if (sheet) {
+        posRule = sheet.cssRules[sheet.insertRule(
+          '.order-label[data-style-key="' + key + '"]{left:0px;top:0px}',
+          sheet.cssRules.length
+        )]
+      }
+
+      function setArrow (arrowEl, tan, offsetPx, suffix) {
         const t = tan || { x: 1, y: 0 }
         const angle = Math.atan2(-t.y, t.x)
         const perpX = -Math.sin(angle) * offsetPx
         const perpY = Math.cos(angle) * offsetPx
         const angleDeg = angle * 180 / Math.PI
-        arrowEl.style.transform = 'translate(' + perpX.toFixed(1) + 'px,' +
+        const transform = 'translate(' + perpX.toFixed(1) + 'px,' +
           perpY.toFixed(1) + 'px) rotate(' + angleDeg.toFixed(1) + 'deg)'
+        if (sheet) {
+          const arrowKey = key + '-' + suffix
+          arrowEl.dataset.styleKey = arrowKey
+          sheet.insertRule(
+            '.order-label-arrow[data-style-key="' + arrowKey + '"]{transform:' + transform + '}',
+            sheet.cssRules.length
+          )
+        } else {
+          arrowEl.style.transform = transform
+        }
       }
 
       const inArrow = document.createElement('span')
       inArrow.className = 'order-label-arrow in'
       inArrow.title = 'In / start direction'
-      setArrow(inArrow, info.inTangent || info.entryTangent, -3.5)
+      setArrow(inArrow, info.inTangent || info.entryTangent, -3.5, 'in')
       el.appendChild(inArrow)
 
       const outArrow = document.createElement('span')
       outArrow.className = 'order-label-arrow out'
       outArrow.title = 'Out / exit direction'
-      setArrow(outArrow, info.outTangent || info.entryTangent, 3.5)
+      setArrow(outArrow, info.outTangent || info.entryTangent, 3.5, 'out')
       el.appendChild(outArrow)
 
       orderLabelsEl.appendChild(el)
-      orderLabelEls.push({ el: el, info: info })
+      orderLabelEls.push({ el: el, info: info, posRule: posRule })
     })
     updateOrderLabels()
   }
@@ -3193,8 +3230,13 @@
       const item = orderLabelEls[i]
       const sx = zoom * item.info.entry.x + tx
       const sy = -zoom * item.info.entry.y + ty
-      item.el.style.left = sx.toFixed(1) + 'px'
-      item.el.style.top = sy.toFixed(1) + 'px'
+      if (item.posRule) {
+        item.posRule.style.left = sx.toFixed(1) + 'px'
+        item.posRule.style.top = sy.toFixed(1) + 'px'
+      } else {
+        item.el.style.left = sx.toFixed(1) + 'px'
+        item.el.style.top = sy.toFixed(1) + 'px'
+      }
     }
   }
 

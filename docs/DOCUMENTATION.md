@@ -1,8 +1,8 @@
 # Drag Knife Calculator — Full Documentation
 
-**Version:** 1.5.0  
+**Version:** 1.5.1  
 **Application:** Drag Knife Calculator  
-**Platform:** Windows 10/11 (x64), Electron 25  
+**Platform:** Windows 10/11 (x64), Electron 45  
 **Project root:** `C:\dev\projects\drag-knife-calculator`
 
 ---
@@ -241,7 +241,7 @@ shading. Compound holes are rendered correctly.
 ### To run from source
 
 - Windows 10/11 x64.
-- Node.js 18 or newer (Node.js 24 is recommended).
+- Node.js 22.12 or newer (Node.js 24 is recommended).
 - npm.
 - Internet access only for the initial `npm install`.
 
@@ -261,7 +261,7 @@ shading. Compound holes are rendered correctly.
 Run the generated installer, for example:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.5.0.exe
+dist\Drag-Knife-Calculator-Setup-1.5.1.exe
 ```
 
 The NSIS installer is per-user, allows choosing the installation directory and
@@ -327,10 +327,10 @@ dist\latest.yml
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
-At version 1.5.0 the installer is:
+At version 1.5.1 the installer is:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.5.0.exe
+dist\Drag-Knife-Calculator-Setup-1.5.1.exe
 ```
 
 The packaging configuration is in `package.json` (`build` section). The build
@@ -364,7 +364,7 @@ A bundled sample is available at `samples\rectangle.svg`.
 - **Export SVG** - save the compensated toolpath as a clean SVG in millimetres, with embedded project metadata for round-trip loading.
 - **Save G-code** — save the generated G-code (`.tap`, `.nc`, `.gcode`, `.txt`).
 - **Copy** — copy the generated G-code to the clipboard.
-- A version badge appears beside the subtitle, for example `v1.5.0`.
+- A version badge appears beside the subtitle, for example `v1.5.1`.
 
 ### Left sidebar
 
@@ -965,9 +965,11 @@ C:\dev\projects\drag-knife-calculator\
 ### File responsibilities
 
 - **`src/main/main.js`** — creates the Electron BrowserWindow with `contextIsolation:
-  true`, `nodeIntegration: false` and `sandbox: true`; registers IPC handlers
-  for open/save dialogs, clipboard, application info and menu actions; sets up
-  the application menu and file opening.
+  true`, `nodeIntegration: false`, `sandbox: true` and strict web security;
+  registers IPC handlers for open/save dialogs, clipboard, application info and
+  menu actions with trusted-sender validation; blocks navigation, new windows,
+  webviews and permission requests; sets up the application menu and file
+  opening.
 - **`src/main/preload.js`** — safely exposes `window.api` for renderer IPC calls.
 - **`src/renderer/index.html`** — application layout: toolbar, sidebar, view tabs,
   2D/3D views, G-code output.
@@ -999,6 +1001,21 @@ The renderer is sandboxed and cannot access Node.js directly. `src/main/preload.
 exposes a minimal API (`window.api`) for file dialogs, save operations,
 clipboard and app info. The main process handles native dialogs and writes
 files.
+
+Security hardening:
+- The renderer loads with a strict Content Security Policy (no `unsafe-eval`,
+  no inline styles/scripts, no network connections).
+- Dynamic order-label positioning uses an adopted `CSSStyleSheet` instead of
+  inline style attributes to keep `style-src 'self'` intact.
+- IPC handlers validate that calls come from the app's main frame and local
+  `index.html` URL, and save payloads are type-checked and sanitized.
+- Navigation away from the local page, new Electron windows, webviews and
+  permission/device requests are denied.
+- DevTools and reload menu items are available only in unpackaged development
+  builds.
+- Electron fuses disable `runAsNode`, Node CLI inspect options and
+  `NODE_OPTIONS`, and enforce ASAR-only loading with embedded ASAR integrity
+  validation in packaged builds.
 
 ### Converter pipeline
 
@@ -1129,6 +1146,14 @@ fixes to the drag-knife physics and 3D simulator.
   reorganized under `src/`, `samples/`, `docs/` and `scripts/`; release
   preparation script with generated CycloneDX SBOM, license report and optional
   documentation PDF; single icon source at `src/assets/icons/icon.ico`.
+- **1.5.1** - Security hardening and dependency update: Electron 45.8.3 and
+  electron-builder 26.18.1 with transitive overrides (zero npm audit
+  vulnerabilities); trusted-sender validation and payload sanitization for IPC;
+  navigation, redirect, webview, window-open and permission blocking; strict
+  Content Security Policy without `unsafe-eval` or inline styles (Paper.js
+  patches and adopted stylesheet for order labels); Electron fuses for
+  ASAR-only loading and embedded ASAR integrity validation; dev-only
+  DevTools/reload menu; updated documentation and SBOM/license metadata.
 
 ---
 

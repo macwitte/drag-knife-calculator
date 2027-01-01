@@ -151,6 +151,28 @@ Electron's bundled Chromium/Node/V8 versions are mapped in
   configured alignment line to the contour solver; do not hardcode its geometry
   again.
 
+## Security hardening
+
+- Keep Electron and electron-builder current; `npm audit` must report 0
+  vulnerabilities (transitive `tar`, `minimatch` and `semver` are pinned via
+  `overrides` in `package.json`). Re-check after dependency changes.
+- IPC handlers in `src/main/main.js` call `requireTrustedSender(event)` and
+  validate save payloads; keep new IPC handlers behind the same checks.
+- Do not add `innerHTML`, inline styles/scripts or network access to the
+  renderer. The CSP is strict (`script-src 'self'`, `style-src 'self'`,
+  `connect-src 'none'`). Paper.js is patched to avoid `new Function` in
+  `makePredicate` and inline `style` on import containers; keep those patches
+  when updating the vendored library or re-verify CSP behavior.
+- Dynamic order-label positions/arrows use adopted `CSSStyleSheet` rules in
+  `src/renderer/js/converter.js`; do not revert to `element.style`.
+- Navigation, window opens, webviews and permission requests are denied in
+  `src/main/main.js`. DevTools/reload menu items are dev-only.
+- Packaged builds use `electronFuses` in `package.json` (`onlyLoadAppFromAsar`,
+  `enableEmbeddedAsarIntegrityValidation`, no `runAsNode`, no `NODE_OPTIONS`,
+  no CLI inspect); keep `file://` extra privileges enabled because the app
+  loads its local `index.html` from the ASAR via `file://`. Verify a packaged
+  smoke test after changing fuses.
+
 ## Testing checklist
 
 There is no automated unit-test suite in the repository. Verify changes with:
