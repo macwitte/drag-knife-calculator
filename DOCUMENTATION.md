@@ -75,6 +75,12 @@ together in the project root. It does not require an internet connection.
   endpoints, and open-path reversal) nearest the previous cut position.
 - Optional numbered cut-order labels at each path's entry point in the 2D
   preview.
+- Overcut / lead-in and lead-out with **None**, **On line** (closed paths
+  only, following the path geometry) and **Extend** (straight movement
+  direction) types plus configurable lengths, global default strategies and
+  per-path overrides (selectable from preview order numbers or the Cut Order
+  list).
+- Filled SVG objects are shaded translucently with their SVG colours.
 - Corner rotation detection based on a configurable angle threshold.
 - G2/G3 corner swivel arcs centred on the contour corners.
 - Absolute G-code in millimetres with incremental I/J arc centres
@@ -114,6 +120,56 @@ together in the project root. It does not require an internet connection.
   point, toggled with **Order #** in the preview toolbar or **Show Order
   Numbers** in the Cut Order card.
 - Interactive zoom buttons and mouse-wheel zoom.
+
+### Overcut / lead-in, lead-out and SVG fills
+
+Lead-ins approach the start of a path; lead-outs extend past the end of a path
+(for a closed contour, both meet at the entry/closure point). The **Overcut &
+Leads** card controls the default strategies and lengths; each path can
+override both.
+
+Lead-in types:
+
+- **None** — start directly at the path start (default for all open and closed
+  paths, including closed paths whose start/end point is on a curve).
+- **On line** — applicable to **closed paths only**: approach along the path
+  line by following the ending portion of the path geometry into the start
+  point for the configured distance. Curves, edges and corners are followed
+  exactly.
+- **Extend** — applicable to open and closed paths: start before the path start
+  and move straight along the start movement direction into the path start.
+
+Lead-out types:
+
+- **None** — stop at the path end (default for all open and closed paths).
+- **On line** — applicable to **closed paths only**: continue moving along the
+  path-line as if the path had no end, by re-tracing the beginning of the path
+  geometry for the configured distance. This follows curves, edges and corners
+  exactly.
+- **Extend** — applicable to open and closed paths: continue straight in the
+  same direction as the current movement at the end of the path (the end
+  tangent), for the configured distance.
+
+The default is **None** for all paths and can be changed globally or for a
+single path/end point. Open paths support **None** / **Extend**; **On line** is
+disabled for open paths in the UI and falls back to None if set globally.
+
+Per-path editing:
+
+- Click an **order number** in the 2D preview or a **path row** in the Cut
+  Order list. The selected path is highlighted, and the **Selected path** panel
+  in the Overcut & Leads card shows its lead-in/lead-out type and length
+  overrides (leave a field empty to use the default). The panel also shows the
+  effective lead-ins and lead-outs.
+- Lead-ins and lead-outs are integrated into the drag-knife swivel/tangent
+  handling, shown as violet (lead-in) and teal (lead-out) overlays in both the
+  2D and 3D previews, included in G-code and SVG export, and followed by the 3D
+  simulator. Entry points remain on the contour and can be optimized by the
+  cut-order presets.
+
+**Show SVG Fills** draws filled SVG objects in the 2D preview using their SVG
+fill colour at reduced opacity so the artwork stays visible through the
+shading. Compound holes are rendered correctly.
 
 ### Cut order
 
@@ -292,8 +348,19 @@ accepts SVG files.
 
 Contains all machine and knife settings. See [Settings Reference](#8-settings-reference).
 
+#### Overcut & Leads
+
+- **Default lead-in** and **Default lead-out** selectors: None, On line, Extend.
+- **Lead-in length** and **Lead-out length** in millimetres for the defaults.
+- **Selected path** panel (shown when an order number or path row is selected):
+  per-path **Lead-in** / **Lead-out** type overrides, per-path length
+  overrides, and the effective lead-in/lead-out summary.
+- **Show SVG Fills** toggle for translucent SVG fill shading in the 2D preview.
+
 #### Cut Order
 
+- Clicking an order number in the 2D preview or a path row selects that path
+  for lead-out editing; lead-out tags show active lead-outs in the list.
 - **Show Order Numbers** toggle for entry-point labels in the 2D preview.
 - **Inner First**, **Optimize Distance**, **Inner + Optimize** and
   **Default Order** reorder presets.
@@ -337,6 +404,11 @@ Shows:
 | Cut Border | On | Add a rectangular border following the material sheet bounds. |
 | Show Artwork | On | Overlay the original artwork in the 2D preview. |
 | Show Order Numbers | On | Show cut-order numbers and entry-direction arrows in the 2D preview. |
+| Show SVG Fills | On | Shade filled SVG objects in the 2D preview with their SVG fill colour at reduced opacity. |
+| Overcut Mode | None | Default lead-out type for paths: None, On line (closed paths only, follows path geometry) or Extend (straight end direction). Per-path overrides are set from the Selected path panel. |
+| Overcut Distance | 0.5 mm | Default lead-out length in millimetres. Per-path overrides can use a different length. |
+| Lead-in Mode | None | Default lead-in type for paths: None, On line (closed paths only, follows ending path geometry into the start) or Extend (straight start direction). Per-path overrides are set from the Selected path panel. |
+| Lead-in Distance | 0.5 mm | Default lead-in length in millimetres. Per-path overrides can use a different length. |
 
 Some fields accept negative or larger values where useful for machine offsets,
 but the safe defaults should be used first.
@@ -789,20 +861,31 @@ files.
 1. `normalizeSvgForImport` prepares the SVG.
 2. Paper.js imports the document; raw paths are collected.
 3. The material bounds are found and artwork is normalized/scaled.
-4. Path metadata and entry-point candidates are built for each contour:
+4. SVG fill colours, opacity, fill rules and compound-path grouping are
+   preserved during import and normalized together with the geometry.
+5. Path metadata and entry-point candidates are built for each contour:
    closed paths offer every segment anchor as a candidate start, while open
    paths offer both endpoints and direction. The cut order is resolved from
    the manual/preset order; closed nested contours can be ordered inner-first
    using containment depth, and the optimize presets select the next path and
    entry point by nearest rapid travel.
-5. `createDragknifePath` samples each curve at `Precision`, offsets each point
+6. After entry points are chosen, lead-in and lead-out settings are resolved
+   per path (global default plus per-path override). **Extend** prepends or
+   appends a straight tail along the start/end tangent. **On line** (closed
+   paths) extracts an open traversal from the closed path geometry by arc
+   length: lead-in starts on the ending portion and continues into the loop;
+   lead-out continues from the loop into a re-tracing of the path beginning.
+   Curves are split at exact arc-length points and the normal trailing-blade
+   swivel arcs are inserted where a lead-in or lead-out changes direction.
+7. `createDragknifePath` samples each curve at `Precision`, offsets each point
    along the local tangent by `Knife Offset`, merges points within
    `Curve Quality`, and inserts G2/G3 arcs at corners above
    `Angle Threshold`.
-6. `adjustDragKnifeAngle` adds swivel arcs between consecutive paths as needed.
-7. `generateGcode` emits the Mach3 dialect with numbered lines and headers.
-8. Reference polylines at 0.75 mm sampling are exposed to the 3D simulator for
-   visualization and the contour solver.
+8. `adjustDragKnifeAngle` adds swivel arcs between consecutive paths as needed.
+9. `generateGcode` emits the Mach3 dialect with numbered lines and headers.
+10. Reference polylines at 0.75 mm sampling expose the original artwork to the
+    3D view; the final cut contours (including lead-in and lead-out tails) are
+    also exposed so the simulator's contour solver follows the actual cut lines.
 
 ### Simulator overview
 
@@ -816,9 +899,9 @@ files.
 
 Each move receives contact state based on whether the blade is below the
 material top, heading data, duration and start/end times. `applyContourSolver`
-then solves blade headings for cutting moves against the artwork/border
-polylines. Finally the trail data is built from cutting moves and rendered as a
-green ribbon.
+then solves blade headings for cutting moves against the final cut-contour
+polylines (contours with lead-in/lead-out tails, or artwork/border). Finally
+the trail data is built from cutting moves and rendered as a green ribbon.
 
 The Three.js scene uses:
 

@@ -59,6 +59,29 @@ Features:
     (corners, curve joins, open-path endpoints and reversed open paths) based
     on the previous cut position; open paths can be reversed when useful
   - Rapid travel distance shown for the current cut order
+- Overcut / lead-in and lead-out support
+  - Three lead-in types:
+    - **None** — no lead-in (default for all paths)
+    - **On line** (closed paths only) — enters along the path geometry by
+      following the ending portion of the path into the start point
+    - **Extend** (open and closed paths) — approaches straight along the start
+      movement direction
+  - Three lead-out types:
+    - **None** — no lead-out (default for all paths)
+    - **On line** (closed paths only) — continues along the path geometry by
+      re-tracing the beginning of the path for the configured distance,
+      including curves, edges and corners
+    - **Extend** (open and closed paths) — continues straight in the current
+      movement direction at the end of the path
+  - Global default strategies and lengths for both lead-in and lead-out, plus
+    per-path type and length overrides
+  - Select an order number in the 2D preview or a path row in Cut Order to
+    edit that path's lead-in and lead-out
+  - Lead-ins and lead-outs are included in the 2D preview, G-code, SVG export
+    and the 3D simulator (with violet lead-in and teal lead-out pivot-path
+    overlays); entry points are still chosen from useful path anchors
+  - Translucent preview shading for filled SVG objects using their SVG fill
+    colour, with a **Show SVG Fills** toggle
 - All converter settings:
   - Knife offset, XY and Z feed rates
   - Blade width and blade length (used by the 3D knife model)
@@ -232,6 +255,7 @@ assets/
   icon.png              Window/application icon
   sample-rectangle.svg  Sample artwork
   sample-multiple-objects.svg  Multi-object sample with nested contours and an open path
+  sample-overcut.svg    Filled SVG sample for lead-in/lead-out and fill preview (with compound hole)
 build/
   icon.ico              Windows executable / installer icon
 dist/                   Built Windows installer and unpacked app (generated)

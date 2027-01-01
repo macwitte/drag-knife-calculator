@@ -18,7 +18,19 @@
     blade_width: 0.6,
     blade_length: 24,
     show_original: true,
-    show_order: true
+    show_order: true,
+    show_fills: true,
+    overcut_mode: 'none',
+    overcut_distance: 0.5,
+    leadin_mode: 'none',
+    leadin_distance: 0.5
+  }
+
+  const OVERCUT_MODES = ['none', 'line', 'extend']
+  const OVERCUT_LABELS = {
+    none: 'None',
+    line: 'On line',
+    extend: 'Extend'
   }
 
   const SETTING_LIMITS = {
@@ -33,7 +45,9 @@
     angle_threshold: { min: 0, max: 180 },
     material_thickness: { min: 0, max: 1000 },
     blade_width: { min: 0.1, max: 20 },
-    blade_length: { min: 1, max: 200 }
+    blade_length: { min: 1, max: 200 },
+    overcut_distance: { min: 0, max: 100 },
+    leadin_distance: { min: 0, max: 100 }
   }
 
   let paperReady = false
@@ -51,6 +65,7 @@
   let originLayer = null
   let ghostLayer = null
   let pathLayer = null
+  let leadOutLayer = null
   let arcLayer = null
 
   let convertedPaths = []
@@ -68,6 +83,11 @@
   let orderInfo = []
   let orderLabelsEl = null
   let orderLabelEls = []
+  let pathLeadOutOverrides = {} // path id -> { type?: 'none'|'line'|'extend', length?: number }
+  let pathLeadInOverrides = {} // path id -> { type?: 'none'|'line'|'extend', length?: number }
+  let solverPolylines = []
+  let leadOverlayPolylines = { leadIns: [], leadOuts: [] }
+  let onOrderLabelClick = null
 
   // View transform: screen = (zoom * x + tx, -zoom * y + ty)
   const viewState = { zoom: 1, tx: 0, ty: 0, fitted: false }
@@ -100,6 +120,7 @@
     canvasEl = options.canvas
     boardEl = options.board || options.canvas.parentElement
     onChange = options.onChange || null
+    onOrderLabelClick = options.onOrderLabelClick || null
 
     paper.setup(canvasEl)
     paper.settings.insertItems = false
@@ -128,6 +149,9 @@
         if (!(key in next)) return
         if (typeof DEFAULT_SETTINGS[key] === 'boolean') {
           out[key] = !!next[key]
+        } else if (key === 'overcut_mode' || key === 'leadin_mode') {
+          const mode = String(next[key])
+          out[key] = OVERCUT_MODES.indexOf(mode) >= 0 ? mode : DEFAULT_SETTINGS[key]
         } else if (key === 'mirror' || key === 'cut_border' || key === 'show_original') {
           out[key] = !!next[key]
         } else {
@@ -305,6 +329,7 @@
       let bestArea = 0
       rawPaths.forEach(function (p) {
         if (!p.isRect) return
+        if (p.geometry && p.geometry.isCompound) return
         if (!rectContainsRect(p.bounds, overallBounds, 0.01)) return
         const area = p.bounds.width * p.bounds.height
         if (area > bestArea) {
@@ -339,6 +364,10 @@
     pathOrder = null
     orderLabel = 'Auto'
     orderInfo = []
+    pathLeadOutOverrides = {}
+    pathLeadInOverrides = {}
+    solverPolylines = []
+    leadOverlayPolylines = { leadIns: [], leadOuts: [] }
 
     rebuild()
     fitToView()
@@ -355,9 +384,13 @@
     pathOrder = null
     orderLabel = 'Auto'
     orderInfo = []
+    pathLeadOutOverrides = {}
+    pathLeadInOverrides = {}
+    solverPolylines = []
+    leadOverlayPolylines = { leadIns: [], leadOuts: [] }
     if (paperReady) {
       project.clear()
-      backgroundLayer = gridLayer = originLayer = ghostLayer = pathLayer = arcLayer = null
+      backgroundLayer = gridLayer = originLayer = ghostLayer = pathLayer = leadOutLayer = arcLayer = null
       referencePolylines = []
       paper.view.update()
     }
@@ -365,31 +398,141 @@
     emitChange()
   }
 
+  function clamp01 (value) {
+    const n = Number(value)
+    if (!Number.isFinite(n)) return 0
+    return Math.max(0, Math.min(1, n))
+  }
+
+  function paperColorInfo (color) {
+    if (!color) return null
+    const comps = color.components
+    if (!comps || comps.length < 3) return null
+    const r = Number(comps[0])
+    const g = Number(comps[1])
+    const b = Number(comps[2])
+    if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return null
+    const alpha = typeof color.alpha === 'number'
+      ? color.alpha
+      : (comps.length > 3 ? Number(comps[3]) : 1)
+    return {
+      rgb: [clamp01(r), clamp01(g), clamp01(b)],
+      alpha: clamp01(Number.isFinite(alpha) ? alpha : 1)
+    }
+  }
+
   function collectRawPaths (item) {
     const result = []
+    let groupCounter = 0
 
-    function visit (node) {
+    function nextGroupId () {
+      return 'g' + (groupCounter++)
+    }
+
+    function addPathNode (node, style) {
+      const geometry = extractBakedGeometry(node)
+      if (!geometry || !geometry.segments.length) return
+      const bounds = geometryBounds(geometry)
+      if (bounds.width <= 1e-7 && bounds.height <= 1e-7) return
+      const fill = style && style.fill ? style.fill : null
+      geometry.fillRgb = fill ? fill.rgb.slice() : null
+      geometry.fillAlpha = fill ? fill.alpha : 0
+      geometry.fillRule = style && style.fillRule ? style.fillRule : 'nonzero'
+      geometry.groupId = style && style.groupId ? style.groupId : nextGroupId()
+      geometry.hasFill = !!fill
+      geometry.isCompound = !!(style && style.isCompound)
+      result.push({
+        geometry: geometry,
+        bounds: bounds,
+        isRect: isAxisAlignedRect(geometry)
+      })
+    }
+
+    function visit (node, context) {
       if (!node) return
       const className = node.className
+      const nodeOpacity = (typeof node.opacity === 'number' && Number.isFinite(node.opacity))
+        ? node.opacity
+        : 1
+      const nextOpacity = context.opacity * nodeOpacity
+
+      if (className === 'CompoundPath') {
+        const info = node.fillColor ? paperColorInfo(node.fillColor) : context.fill
+        const fill = info && info.alpha > 0.001
+          ? { rgb: info.rgb.slice(), alpha: info.alpha }
+          : null
+        const fillRule = node.fillRule || context.fillRule || 'nonzero'
+        const groupId = nextGroupId()
+        const children = node.children || []
+        for (let i = 0; i < children.length; i++) {
+          visit(children[i], {
+            fill: fill,
+            fillRule: fillRule,
+            opacity: nextOpacity,
+            groupId: groupId,
+            forceParentFill: true,
+            isCompound: true
+          })
+        }
+        return
+      }
+
+      if (className === 'Group') {
+        const info = node.fillColor ? paperColorInfo(node.fillColor) : context.fill
+        const fill = info && info.alpha > 0.001
+          ? { rgb: info.rgb.slice(), alpha: info.alpha }
+          : null
+        const fillRule = node.fillRule || context.fillRule || 'nonzero'
+        const children = node.children || []
+        for (let i = 0; i < children.length; i++) {
+          visit(children[i], {
+            fill: fill,
+            fillRule: fillRule,
+            opacity: nextOpacity,
+            groupId: null,
+            forceParentFill: false,
+            isCompound: false
+          })
+        }
+        return
+      }
+
       if (className === 'Path') {
-        const geometry = extractBakedGeometry(node)
-        if (!geometry || !geometry.segments.length) return
-        const bounds = geometryBounds(geometry)
-        if (bounds.width <= 1e-7 && bounds.height <= 1e-7) return
-        result.push({
-          geometry: geometry,
-          bounds: bounds,
-          isRect: isAxisAlignedRect(geometry)
+        const info = context.forceParentFill
+          ? context.fill
+          : (node.fillColor ? paperColorInfo(node.fillColor) : null)
+        const fill = info && info.alpha > 0.001
+          ? { rgb: info.rgb.slice(), alpha: clamp01(info.alpha * nextOpacity) }
+          : null
+        const fillRule = context.forceParentFill
+          ? (context.fillRule || 'nonzero')
+          : (node.fillRule || 'nonzero')
+        const groupId = context.forceParentFill && context.groupId
+          ? context.groupId
+          : nextGroupId()
+        addPathNode(node, {
+          fill: fill,
+          fillRule: fillRule,
+          groupId: groupId,
+          isCompound: !!context.isCompound
         })
         return
       }
-      if (className === 'CompoundPath' || className === 'Group' || node.children) {
-        const children = node.children || []
-        for (let i = 0; i < children.length; i++) visit(children[i])
+
+      if (node.children) {
+        const children = node.children
+        for (let i = 0; i < children.length; i++) visit(children[i], context)
       }
     }
 
-    visit(item)
+    visit(item, {
+      fill: null,
+      fillRule: 'nonzero',
+      opacity: 1,
+      groupId: null,
+      forceParentFill: false,
+      isCompound: false
+    })
     return result
   }
 
@@ -487,6 +630,16 @@
     return true
   }
 
+  function copyGeometryStyle (src, dst) {
+    dst.fillRgb = src.fillRgb ? src.fillRgb.slice() : null
+    dst.fillAlpha = Number.isFinite(src.fillAlpha) ? src.fillAlpha : 0
+    dst.fillRule = src.fillRule || 'nonzero'
+    dst.groupId = src.groupId || ''
+    dst.hasFill = !!src.hasFill
+    dst.isCompound = !!src.isCompound
+    return dst
+  }
+
   function transformGeometry (geom, materialBounds, width, height, mirror) {
     const segments = geom.segments.map(function (s) {
       let x = s.point[0] - materialBounds.left
@@ -506,7 +659,7 @@
         handleOut: [hox, hoy]
       }
     })
-    return { closed: !!geom.closed, segments: segments }
+    return copyGeometryStyle(geom, { closed: !!geom.closed, segments: segments })
   }
 
   function mirrorGeometry (geom, width) {
@@ -517,15 +670,28 @@
         handleOut: [-s.handleOut[0], s.handleOut[1]]
       }
     })
-    return { closed: !!geom.closed, segments: segments }
+    return copyGeometryStyle(geom, { closed: !!geom.closed, segments: segments })
   }
 
-  function geometryToPolyline (geom, maxStep) {
-    const path = geometryToPaperPath(geom)
+  function paperPathToGeometry (path) {
+    const segments = []
+    for (let i = 0; i < path.segments.length; i++) {
+      const s = path.segments[i]
+      segments.push({
+        point: [s.point.x, s.point.y],
+        handleIn: [s.handleIn.x, s.handleIn.y],
+        handleOut: [s.handleOut.x, s.handleOut.y]
+      })
+    }
+    return { closed: !!path.closed, segments: segments }
+  }
+
+  function paperPathToPolyline (path, maxStep) {
     const points = []
     if (!path.curves || !path.curves.length) {
-      for (let i = 0; i < geom.segments.length; i++) {
-        points.push([geom.segments[i].point[0], geom.segments[i].point[1]])
+      const segs = path.segments || []
+      for (let i = 0; i < segs.length; i++) {
+        points.push([segs[i].point.x, segs[i].point.y])
       }
       return points
     }
@@ -543,6 +709,20 @@
     return points
   }
 
+  function geometryToPolyline (geom, maxStep) {
+    return paperPathToPolyline(geometryToPaperPath(geom), maxStep)
+  }
+
+  // ---------------------------------------------------------------------
+  // Overcut: closed-contour offset (edges, curves and sharp corners)
+  // ---------------------------------------------------------------------
+
+  function normalizeVector (x, y) {
+    const len = Math.sqrt(x * x + y * y)
+    if (!(len > 1e-12)) return null
+    return { x: x / len, y: y / len }
+  }
+
   function borderGeometry (width, height) {
     return {
       closed: true,
@@ -552,6 +732,637 @@
         { point: [width, height], handleIn: [0, 0], handleOut: [0, 0] },
         { point: [0, height], handleIn: [0, 0], handleOut: [0, 0] }
       ]
+    }
+  }
+
+  function copyPathMetadata (src, dst) {
+    dst.pathId = src.pathId
+    dst.isBorder = src.isBorder
+    dst.fillRgb = src.fillRgb ? src.fillRgb.slice() : null
+    dst.fillAlpha = src.fillAlpha
+    dst.fillRule = src.fillRule
+    dst.groupId = src.groupId
+    dst.hasFill = src.hasFill
+    return dst
+  }
+
+  function drawArtworkFills (basePaths) {
+    const groups = {}
+    const order = []
+    basePaths.forEach(function (geom, idx) {
+      if (!geom.hasFill || !geom.fillRgb) return
+      const baseAlpha = Number.isFinite(geom.fillAlpha) ? geom.fillAlpha : 1
+      if (baseAlpha <= 0.001) return
+      const alpha = Math.max(0.12, Math.min(0.45, baseAlpha * 0.35))
+      const key = geom.groupId || ('solo-' + idx)
+      if (!groups[key]) {
+        groups[key] = {
+          rgb: geom.fillRgb,
+          alpha: alpha,
+          fillRule: geom.fillRule || 'nonzero',
+          geoms: []
+        }
+        order.push(key)
+      }
+      groups[key].geoms.push(geom)
+    })
+    order.forEach(function (key) {
+      const group = groups[key]
+      const color = new paper.Color(group.rgb[0], group.rgb[1], group.rgb[2], group.alpha)
+      if (group.geoms.length > 1) {
+        const children = group.geoms.map(function (geom) {
+          const child = geometryToPaperPath(geom)
+          child.fillColor = color
+          child.strokeColor = null
+          return child
+        })
+        const compound = new paper.CompoundPath({
+          insert: false,
+          children: children,
+          fillColor: color,
+          fillRule: group.fillRule
+        })
+        compound.strokeColor = null
+        ghostLayer.addChild(compound)
+      } else {
+        const p = geometryToPaperPath(group.geoms[0])
+        p.fillColor = color
+        p.fillRule = group.fillRule
+        p.strokeColor = null
+        ghostLayer.addChild(p)
+      }
+    })
+  }
+
+  function resolveLeadSettings (entry, overrides, globalModeValue, globalDistanceValue) {
+    const override = overrides[entry.id] || {}
+    const globalMode = OVERCUT_MODES.indexOf(globalModeValue) >= 0 ? globalModeValue : 'none'
+    let type = override.type || globalMode
+    if (OVERCUT_MODES.indexOf(type) < 0) type = 'none'
+    let length = override.length !== undefined && override.length !== null
+      ? Number(override.length)
+      : Number(globalDistanceValue)
+    if (!Number.isFinite(length) || length < 0) length = 0
+    // "On line" is only applicable to closed contours.
+    if (!entry.closed && type === 'line') type = 'none'
+    const overrideType = override.type || ''
+    const overrideLength = override.length !== undefined && override.length !== null
+      ? Number(override.length)
+      : null
+    if (type === 'none' || length <= 1e-9) {
+      return { type: 'none', length: 0, overrideType: overrideType, overrideLength: overrideLength }
+    }
+    return { type: type, length: length, overrideType: overrideType, overrideLength: overrideLength }
+  }
+
+  function getEntryEndInfo (path, closed) {
+    if (!path || !path.segments || !path.segments.length) return null
+    const seg = closed ? path.segments[0] : path.segments[path.segments.length - 1]
+    if (!seg) return null
+    const inInfo = getSegmentInInfo(seg)
+    const tangent = inInfo.tangent
+      ? normalizeVector(inInfo.tangent.x, inInfo.tangent.y)
+      : null
+    if (!tangent) return null
+    return {
+      point: { x: seg.point.x, y: seg.point.y },
+      tangent: tangent
+    }
+  }
+
+  function getEntryStartInfo (path) {
+    if (!path || !path.segments || !path.segments.length) return null
+    const seg = path.segments[0]
+    const outInfo = getSegmentOutInfo(seg)
+    const tangent = outInfo.tangent
+      ? normalizeVector(outInfo.tangent.x, outInfo.tangent.y)
+      : null
+    if (!tangent) return null
+    return {
+      point: { x: seg.point.x, y: seg.point.y },
+      tangent: tangent
+    }
+  }
+
+  function cloneSegData (seg) {
+    const point = Array.isArray(seg.point)
+      ? [seg.point[0], seg.point[1]]
+      : [seg.point.x, seg.point.y]
+    const handleIn = Array.isArray(seg.handleIn)
+      ? [seg.handleIn[0], seg.handleIn[1]]
+      : [seg.handleIn.x, seg.handleIn.y]
+    const handleOut = Array.isArray(seg.handleOut)
+      ? [seg.handleOut[0], seg.handleOut[1]]
+      : [seg.handleOut.x, seg.handleOut.y]
+    return { point: point, handleIn: handleIn, handleOut: handleOut }
+  }
+
+  function segmentsToPaperPath (segments, sourcePath, closed) {
+    const p = geometryToPaperPath({ closed: !!closed, segments: segments })
+    if (sourcePath) copyPathMetadata(sourcePath, p)
+    return p
+  }
+
+  function sampleSegmentsPolyline (segments, step) {
+    if (!segments || segments.length < 2) return []
+    const p = geometryToPaperPath({ closed: false, segments: segments })
+    return paperPathToPolyline(
+      p,
+      Math.max(0.1, Math.min(0.5, Number(step) || 0.1))
+    )
+  }
+
+  function curveTimeForLength (curve, targetLength) {
+    const total = Number(curve.length) || 0
+    if (!(total > 1e-12)) return 0
+    if (targetLength <= 0) return 0
+    if (targetLength >= total) return 1
+    let lo = 0
+    let hi = 1
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2
+      const len = Number(curve.getPartLength(0, mid)) || 0
+      if (len < targetLength) lo = mid
+      else hi = mid
+    }
+    return (lo + hi) / 2
+  }
+
+  function curveTimeForLengthFrom (curve, tStart, targetLength) {
+    const total = Number(curve.getPartLength(tStart, 1)) || 0
+    if (!(total > 1e-12)) return 1
+    if (targetLength <= 0) return tStart
+    if (targetLength >= total) return 1
+    let lo = tStart
+    let hi = 1
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2
+      const len = Number(curve.getPartLength(tStart, mid)) || 0
+      if (len < targetLength) lo = mid
+      else hi = mid
+    }
+    return (lo + hi) / 2
+  }
+
+  // Extract an open path segment series from a closed path, starting at an
+  // arc-length offset and following the original curve geometry for arcLength.
+  function extractClosedPathArcGeometry (path, startOffset, arcLength) {
+    if (!path || !path.closed) return null
+    const segs = path.segments || []
+    const curves = path.curves || []
+    if (!segs.length || !curves.length) return null
+    const totalLength = Number(path.getLength()) || 0
+    const eps = Math.max(1e-4, totalLength * 1e-6)
+    if (!(totalLength > eps) || !(arcLength > eps)) return null
+    let offset = ((Number(startOffset) || 0) % totalLength + totalLength) % totalLength
+    if (offset >= totalLength - eps) offset = 0
+
+    let startCi = 0
+    let startT = 0
+    let cum = 0
+    for (let ci = 0; ci < curves.length; ci++) {
+      const clen = Number(curves[ci].length) || 0
+      if (offset < cum + clen - eps || ci === curves.length - 1) {
+        const local = Math.max(0, Math.min(clen, offset - cum))
+        if (local <= eps) {
+          startCi = ci
+          startT = 0
+        } else if (local >= clen - eps) {
+          startCi = (ci + 1) % curves.length
+          startT = 0
+        } else {
+          startCi = ci
+          startT = curveTimeForLength(curves[ci], local)
+        }
+        break
+      }
+      cum += clen
+    }
+
+    const result = []
+    let firstPiece = true
+    let remaining = arcLength
+    let ci = startCi
+    let t0 = startT
+    let guard = 0
+    const maxPieces = curves.length * 3 + 16
+
+    function addPiece (sub, currentCi, isFinal) {
+      const s1 = sub.segment1
+      const s2 = sub.segment2
+      if (firstPiece) {
+        result.push({
+          point: [s1.point.x, s1.point.y],
+          handleIn: [0, 0],
+          handleOut: [s1.handleOut.x, s1.handleOut.y]
+        })
+        firstPiece = false
+      } else {
+        result[result.length - 1].handleOut = [s1.handleOut.x, s1.handleOut.y]
+      }
+      if (isFinal) {
+        result.push({
+          point: [s2.point.x, s2.point.y],
+          handleIn: [s2.handleIn.x, s2.handleIn.y],
+          handleOut: [0, 0]
+        })
+      } else {
+        const nextSeg = segs[(currentCi + 1) % segs.length]
+        result.push({
+          point: [s2.point.x, s2.point.y],
+          handleIn: [s2.handleIn.x, s2.handleIn.y],
+          handleOut: [nextSeg.handleOut.x, nextSeg.handleOut.y]
+        })
+      }
+    }
+
+    while (remaining > eps && guard++ < maxPieces) {
+      const curve = curves[ci]
+      const clen = Number(curve.length) || 0
+      if (!(clen > eps)) {
+        ci = (ci + 1) % curves.length
+        t0 = 0
+        continue
+      }
+      const pieceLen = t0 <= eps ? clen : (Number(curve.getPartLength(t0, 1)) || 0)
+      if (!(pieceLen > eps)) {
+        ci = (ci + 1) % curves.length
+        t0 = 0
+        continue
+      }
+      if (remaining >= pieceLen - eps) {
+        const sub = t0 <= eps ? curve : curve.getPart(t0, 1)
+        remaining -= pieceLen
+        const wasFinal = remaining <= eps
+        addPiece(sub, ci, wasFinal)
+        ci = (ci + 1) % curves.length
+        t0 = 0
+        if (wasFinal) break
+      } else {
+        const tEnd = t0 <= eps
+          ? curveTimeForLength(curve, remaining)
+          : curveTimeForLengthFrom(curve, t0, remaining)
+        const sub = curve.getPart(t0, tEnd)
+        addPiece(sub, ci, true)
+        remaining = 0
+        break
+      }
+    }
+    if (result.length < 2) return null
+    return result
+  }
+
+  function buildClosedExtendLeadIn (entry, length) {
+    const path = entry.path
+    const segs = path.segments || []
+    if (!path.closed || !segs.length) return null
+    const startInfo = getEntryStartInfo(path)
+    if (!startInfo) return null
+    const E = startInfo.point
+    const tan = startInfo.tangent
+    const S = { x: E.x - tan.x * length, y: E.y - tan.y * length }
+    const outSegs = [{ point: [S.x, S.y], handleIn: [0, 0], handleOut: [0, 0] }]
+    for (let i = 0; i < segs.length; i++) {
+      const copy = cloneSegData(segs[i])
+      if (i === 0) copy.handleIn = [0, 0]
+      outSegs.push(copy)
+    }
+    const closeCopy = cloneSegData(segs[0])
+    closeCopy.handleOut = [0, 0]
+    outSegs.push(closeCopy)
+    return {
+      path: segmentsToPaperPath(outSegs, path, false),
+      info: {
+        type: 'extend',
+        length: length,
+        start: S,
+        end: E,
+        points: [[S.x, S.y], [E.x, E.y]]
+      },
+      length: length
+    }
+  }
+
+  function buildOpenExtendLeadIn (entry, length) {
+    const path = entry.path
+    const segs = path.segments || []
+    if (!segs.length) return null
+    const startInfo = getEntryStartInfo(path)
+    if (!startInfo) return null
+    const E = startInfo.point
+    const tan = startInfo.tangent
+    const S = { x: E.x - tan.x * length, y: E.y - tan.y * length }
+    const outSegs = [{ point: [S.x, S.y], handleIn: [0, 0], handleOut: [0, 0] }]
+    for (let i = 0; i < segs.length; i++) {
+      const copy = cloneSegData(segs[i])
+      if (i === 0) copy.handleIn = [0, 0]
+      outSegs.push(copy)
+    }
+    return {
+      path: segmentsToPaperPath(outSegs, path, false),
+      info: {
+        type: 'extend',
+        length: length,
+        start: S,
+        end: E,
+        points: [[S.x, S.y], [E.x, E.y]]
+      },
+      length: length
+    }
+  }
+
+  function buildClosedOnLineLeadIn (entry, length) {
+    const path = entry.path
+    if (!path.closed) return null
+    const totalLength = Number(path.getLength()) || 0
+    const leadLength = Math.min(Math.max(length, 0), totalLength)
+    if (!(leadLength > 1e-9)) return null
+    const startOffset = totalLength - leadLength
+    const combined = extractClosedPathArcGeometry(path, startOffset, leadLength + totalLength)
+    if (!combined) return null
+    const leadSegs = extractClosedPathArcGeometry(path, startOffset, leadLength)
+    const points = leadSegs ? sampleSegmentsPolyline(leadSegs, settings.precision) : []
+    const startPt = combined[0].point
+    const endPt = combined[combined.length - 1].point
+    return {
+      path: segmentsToPaperPath(combined, path, false),
+      info: {
+        type: 'line',
+        length: leadLength,
+        start: { x: startPt[0], y: startPt[1] },
+        end: { x: endPt[0], y: endPt[1] },
+        points: points
+      },
+      length: leadLength
+    }
+  }
+
+  function buildClosedOnLineLeadOut (entry, length) {
+    const path = entry.path
+    if (!path.closed) return null
+    const segs = path.segments || []
+    const totalLength = Number(path.getLength()) || 0
+    const tailLength = Math.min(Math.max(length, 0), totalLength)
+    if (!(tailLength > 1e-9)) return null
+    const combined = extractClosedPathArcGeometry(path, 0, totalLength + tailLength)
+    if (!combined) return null
+    const tailSegs = extractClosedPathArcGeometry(path, 0, tailLength)
+    const points = tailSegs ? sampleSegmentsPolyline(tailSegs, settings.precision) : []
+    const startPt = combined[0].point
+    const endPt = combined[combined.length - 1].point
+    return {
+      path: segmentsToPaperPath(combined, path, false),
+      info: {
+        type: 'line',
+        length: tailLength,
+        start: { x: startPt[0], y: startPt[1] },
+        end: { x: endPt[0], y: endPt[1] },
+        points: points
+      },
+      length: tailLength
+    }
+  }
+
+  function appendExtendTail (path, closed, direction, length, endInfo) {
+    const segs = path.segments || []
+    if (!segs.length) return null
+    const outSegs = []
+    for (let i = 0; i < segs.length; i++) outSegs.push(cloneSegData(segs[i]))
+    if (closed) {
+      const s0 = segs[0]
+      outSegs.push({
+        point: [s0.point.x, s0.point.y],
+        handleIn: [s0.handleIn.x, s0.handleIn.y],
+        handleOut: [0, 0]
+      })
+    } else {
+      outSegs[outSegs.length - 1].handleOut = [0, 0]
+    }
+    outSegs.push({
+      point: [
+        endInfo.point.x + direction.x * length,
+        endInfo.point.y + direction.y * length
+      ],
+      handleIn: [0, 0],
+      handleOut: [0, 0]
+    })
+    return segmentsToPaperPath(outSegs, path, false)
+  }
+
+  function appendOnLineTailToOpen (entry, currentPath, length) {
+    const basePath = entry.path
+    if (!basePath || !basePath.closed) return null
+    const totalLength = Number(basePath.getLength()) || 0
+    const tailLength = Math.min(Math.max(length, 0), totalLength)
+    if (!(tailLength > 1e-9)) return null
+    const tailSegs = extractClosedPathArcGeometry(basePath, 0, tailLength)
+    if (!tailSegs) return null
+    const outSegs = []
+    const currentSegs = currentPath.segments || []
+    for (let i = 0; i < currentSegs.length; i++) outSegs.push(cloneSegData(currentSegs[i]))
+    if (!outSegs.length) return null
+    outSegs[outSegs.length - 1].handleOut = [
+      tailSegs[0].handleOut[0],
+      tailSegs[0].handleOut[1]
+    ]
+    for (let i = 1; i < tailSegs.length; i++) outSegs.push(cloneSegData(tailSegs[i]))
+    const points = sampleSegmentsPolyline(tailSegs, settings.precision)
+    const startPt = tailSegs[0].point
+    const endPt = tailSegs[tailSegs.length - 1].point
+    return {
+      path: segmentsToPaperPath(outSegs, currentPath, false),
+      info: {
+        type: 'line',
+        length: tailLength,
+        start: { x: startPt[0], y: startPt[1] },
+        end: { x: endPt[0], y: endPt[1] },
+        points: points
+      },
+      length: tailLength
+    }
+  }
+
+  function pivotPolylinesFromLeadInfo (info, knife) {
+    if (!info || !info.points || info.points.length < 2) return []
+    const pts = info.points
+    const lines = []
+    let current = []
+    const splitAngle = Math.max(8, Number(settings.angle_threshold) || 0.5)
+    function offsetPoint (pt, dir) {
+      return [pt[0] + dir.x * knife, pt[1] + dir.y * knife]
+    }
+    function segDir (a, b) {
+      return normalizeVector(b[0] - a[0], b[1] - a[1])
+    }
+    const firstDir = segDir(pts[0], pts[1])
+    if (!firstDir) return []
+    current.push(offsetPoint(pts[0], firstDir))
+    for (let i = 1; i < pts.length; i++) {
+      const incoming = segDir(pts[i - 1], pts[i])
+      if (!incoming) continue
+      if (i === pts.length - 1) {
+        current.push(offsetPoint(pts[i], incoming))
+        break
+      }
+      const outgoing = segDir(pts[i], pts[i + 1])
+      if (!outgoing) continue
+      const dot = Math.max(-1, Math.min(1, incoming.x * outgoing.x + incoming.y * outgoing.y))
+      const angle = Math.acos(dot) * 180 / Math.PI
+      if (angle >= splitAngle) {
+        current.push(offsetPoint(pts[i], incoming))
+        if (current.length >= 2) lines.push(current)
+        current = [offsetPoint(pts[i], outgoing)]
+      } else {
+        const avg = normalizeVector(incoming.x + outgoing.x, incoming.y + outgoing.y) || incoming
+        current.push(offsetPoint(pts[i], avg))
+      }
+    }
+    if (current.length >= 2) lines.push(current)
+    return lines
+  }
+
+  function computeLeadOverlayPolylines (leadResult) {
+    const knife = Math.max(Number(settings.knife_size) || 0, 0)
+    const result = { leadIns: [], leadOuts: [] }
+    leadResult.leadIns.forEach(function (info) {
+      if (!info) return
+      const lines = pivotPolylinesFromLeadInfo(info, knife)
+      lines.forEach(function (line) {
+        if (line && line.length >= 2) result.leadIns.push(line)
+      })
+    })
+    leadResult.leadOuts.forEach(function (info) {
+      if (!info) return
+      const lines = pivotPolylinesFromLeadInfo(info, knife)
+      lines.forEach(function (line) {
+        if (line && line.length >= 2) result.leadOuts.push(line)
+      })
+    })
+    return result
+  }
+
+  function applyLeadOvers (orderedEntries, selections) {
+    const knife = Math.max(Number(settings.knife_size) || 0, 0)
+    const paths = []
+    const leadIns = []
+    const leadOuts = []
+    const exitPivots = []
+    const meta = []
+    for (let i = 0; i < orderedEntries.length; i++) {
+      const entry = orderedEntries[i]
+      const leadInResolved = resolveLeadSettings(
+        entry, pathLeadInOverrides, settings.leadin_mode, settings.leadin_distance
+      )
+      const leadOutResolved = resolveLeadSettings(
+        entry, pathLeadOutOverrides, settings.overcut_mode, settings.overcut_distance
+      )
+      const selection = selections[i]
+      let pathForDrag = entry.path
+      let leadInInfo = null
+      let leadOutInfo = null
+      let exitPivot = selection
+        ? { x: selection.exitPivot.x, y: selection.exitPivot.y }
+        : null
+
+      // Lead-in preparation.
+      if (leadInResolved.type !== 'none' && entry.path && entry.path.segments && entry.path.segments.length) {
+        if (leadInResolved.type === 'extend') {
+          const r = entry.closed
+            ? buildClosedExtendLeadIn(entry, leadInResolved.length)
+            : buildOpenExtendLeadIn(entry, leadInResolved.length)
+          if (r) {
+            pathForDrag = r.path
+            leadInInfo = r.info
+          }
+        } else if (leadInResolved.type === 'line' && entry.closed) {
+          const r = buildClosedOnLineLeadIn(entry, leadInResolved.length)
+          if (r) {
+            pathForDrag = r.path
+            leadInInfo = r.info
+          }
+        }
+      }
+
+      // Lead-out preparation on the current (possibly lead-in extended) path.
+      if (leadOutResolved.type !== 'none' && pathForDrag && pathForDrag.segments && pathForDrag.segments.length) {
+        if (leadOutResolved.type === 'extend') {
+          const endInfo = getEntryEndInfo(pathForDrag, !!pathForDrag.closed)
+          if (endInfo) {
+            const dirUnit = normalizeVector(endInfo.tangent.x, endInfo.tangent.y)
+            if (dirUnit) {
+              const basePath = entry.path
+              let newPath = null
+              if (pathForDrag === basePath && basePath.closed) {
+                newPath = appendExtendTail(basePath, true, dirUnit, leadOutResolved.length, endInfo)
+              } else {
+                newPath = appendExtendTail(pathForDrag, false, dirUnit, leadOutResolved.length, endInfo)
+              }
+              if (newPath) {
+                pathForDrag = newPath
+                const endPoint = {
+                  x: endInfo.point.x + dirUnit.x * leadOutResolved.length,
+                  y: endInfo.point.y + dirUnit.y * leadOutResolved.length
+                }
+                leadOutInfo = {
+                  type: 'extend',
+                  length: leadOutResolved.length,
+                  start: { x: endInfo.point.x, y: endInfo.point.y },
+                  end: endPoint,
+                  points: [
+                    [endInfo.point.x, endInfo.point.y],
+                    [endPoint.x, endPoint.y]
+                  ]
+                }
+              }
+            }
+          }
+        } else if (leadOutResolved.type === 'line' && entry.closed) {
+          let r = null
+          if (pathForDrag === entry.path && pathForDrag.closed) {
+            r = buildClosedOnLineLeadOut(entry, leadOutResolved.length)
+          } else {
+            r = appendOnLineTailToOpen(entry, pathForDrag, leadOutResolved.length)
+          }
+          if (r) {
+            pathForDrag = r.path
+            leadOutInfo = r.info
+          }
+        }
+      }
+
+      if (leadOutInfo) {
+        const endPoint = leadOutInfo.end
+        const lastSeg = pathForDrag.segments[pathForDrag.segments.length - 1]
+        const inInfo = getSegmentInInfo(lastSeg)
+        const endTan = inInfo.tangent
+          ? normalizeVector(inInfo.tangent.x, inInfo.tangent.y)
+          : null
+        exitPivot = endTan
+          ? { x: endPoint.x + endTan.x * knife, y: endPoint.y + endTan.y * knife }
+          : { x: endPoint.x, y: endPoint.y }
+      }
+
+      paths.push(pathForDrag)
+      leadIns.push(leadInInfo)
+      leadOuts.push(leadOutInfo)
+      exitPivots.push(exitPivot)
+      meta.push({
+        leadInType: leadInInfo ? leadInResolved.type : 'none',
+        leadInLength: leadInInfo ? (leadInInfo.length || leadInResolved.length) : 0,
+        leadInOverrideType: leadInResolved.overrideType,
+        leadInOverrideLength: leadInResolved.overrideLength,
+        leadOutType: leadOutInfo ? leadOutResolved.type : 'none',
+        leadOutLength: leadOutInfo ? (leadOutInfo.length || leadOutResolved.length) : 0,
+        leadOutOverrideType: leadOutResolved.overrideType,
+        leadOutOverrideLength: leadOutResolved.overrideLength
+      })
+    }
+    return {
+      paths: paths,
+      leadIns: leadIns,
+      leadOuts: leadOuts,
+      exitPivots: exitPivots,
+      meta: meta
     }
   }
 
@@ -588,6 +1399,10 @@
     pathLayer = new paper.Layer()
     pathLayer.name = 'toolpath'
     project.addLayer(pathLayer)
+
+    leadOutLayer = new paper.Layer()
+    leadOutLayer.name = 'leadout'
+    project.addLayer(leadOutLayer)
 
     arcLayer = new paper.Layer()
     arcLayer.name = 'arcs'
@@ -646,6 +1461,7 @@
     referencePolylines = basePaths.map(function (geom) {
       return geometryToPolyline(geom, 0.75)
     })
+    if (settings.show_fills) drawArtworkFills(basePaths)
     if (settings.show_original) {
       basePaths.forEach(function (geom) {
         const p = geometryToPaperPath(geom)
@@ -664,12 +1480,22 @@
       const p = geometryToPaperPath(geom)
       p.pathId = 'p' + index
       p.isBorder = false
+      p.fillRgb = geom.fillRgb ? geom.fillRgb.slice() : null
+      p.fillAlpha = Number.isFinite(geom.fillAlpha) ? geom.fillAlpha : 0
+      p.fillRule = geom.fillRule || 'nonzero'
+      p.groupId = geom.groupId || ''
+      p.hasFill = !!geom.hasFill
       rawPaths.push(p)
     })
     if (settings.cut_border) {
       const borderPath = geometryToPaperPath(borderGeometry(W, H))
       borderPath.pathId = 'border'
       borderPath.isBorder = true
+      borderPath.fillRgb = null
+      borderPath.fillAlpha = 0
+      borderPath.fillRule = 'nonzero'
+      borderPath.groupId = ''
+      borderPath.hasFill = false
       rawPaths.push(borderPath)
     }
 
@@ -695,7 +1521,12 @@
 
     const orderedEntries = resolveOrderedEntries(entries)
     const selection = assignEntryPoints(orderedEntries)
-    const orderedPaths = orderedEntries.map(function (entry) { return entry.path })
+    const leadResult = applyLeadOvers(orderedEntries, selection.selections)
+    const orderedPaths = leadResult.paths
+    solverPolylines = orderedPaths.map(function (p) {
+      return paperPathToPolyline(p, 0.75)
+    })
+    leadOverlayPolylines = computeLeadOverlayPolylines(leadResult)
 
     let dragknifePath = createDragknifePathFromList(orderedPaths)
     dragknifePath = adjustDragKnifeAngle(dragknifePath)
@@ -703,6 +1534,7 @@
 
     orderInfo = orderedEntries.map(function (entry, idx) {
       const chosen = selection.selections[idx]
+      const leadMeta = leadResult.meta[idx] || {}
       return {
         id: entry.id,
         index: idx + 1,
@@ -710,10 +1542,46 @@
         closed: entry.closed,
         isBorder: entry.isBorder,
         length: entry.length,
+        hasArea: entry.hasArea,
+        leadInType: leadMeta.leadInType || 'none',
+        leadInLength: leadMeta.leadInLength || 0,
+        leadInOverrideType: leadMeta.leadInOverrideType || '',
+        leadInOverrideLength: leadMeta.leadInOverrideLength === undefined
+          ? null
+          : leadMeta.leadInOverrideLength,
+        leadOutType: leadMeta.leadOutType || 'none',
+        leadOutLength: leadMeta.leadOutLength || 0,
+        leadOutOverrideType: leadMeta.leadOutOverrideType || '',
+        leadOutOverrideLength: leadMeta.leadOutOverrideLength === undefined
+          ? null
+          : leadMeta.leadOutOverrideLength,
         entry: { x: chosen.point.x, y: chosen.point.y },
         entryTangent: { x: chosen.tangent.x, y: chosen.tangent.y }
       }
     })
+
+    // Draw actual blade-tip lead-in / lead-out overlays.
+    function drawLeadOverlay (info, color) {
+      if (!info) return
+      const pts = info.points && info.points.length >= 2
+        ? info.points
+        : [[info.start.x, info.start.y], [info.end.x, info.end.y]]
+      const overlay = new paper.Path({
+        insert: false,
+        strokeColor: color,
+        strokeWidth: 1.2,
+        strokeCap: 'round',
+        strokeJoin: 'round'
+      })
+      for (let k = 0; k < pts.length; k++) {
+        const pt = pts[k]
+        if (k === 0) overlay.moveTo([pt[0], pt[1]])
+        else overlay.lineTo([pt[0], pt[1]])
+      }
+      leadOutLayer.addChild(overlay)
+    }
+    leadResult.leadIns.forEach(function (info) { drawLeadOverlay(info, '#a78bfa') })
+    leadResult.leadOuts.forEach(function (info) { drawLeadOverlay(info, '#14b8a6') })
 
     // Draw toolpaths.
     dragknifePath.forEach(function (p) {
@@ -758,6 +1626,29 @@
     }
     const lines = gcode ? gcode.split(/\r?\n/).length : 0
     const feed = Math.max(settings.feed_rate, 1)
+    let actualTravel = 0
+    let prevExit = { x: initialKnifePosition.x, y: initialKnifePosition.y }
+    const knifeSizeForTravel = Math.max(Number(settings.knife_size) || 0, 0)
+    for (let i = 0; i < orderedPaths.length; i++) {
+      const path = orderedPaths[i]
+      let startPivot = null
+      if (path && path.segments && path.segments.length && path.curves && path.curves.length) {
+        const tan = path.curves[0].getTangentAtTime(0)
+        const unit = normalizeVector(tan.x, tan.y)
+        if (unit) {
+          const pt = path.segments[0].point
+          startPivot = {
+            x: pt.x + unit.x * knifeSizeForTravel,
+            y: pt.y + unit.y * knifeSizeForTravel
+          }
+        }
+      }
+      if (startPivot) {
+        actualTravel += Math.hypot(startPivot.x - prevExit.x, startPivot.y - prevExit.y)
+      }
+      const exit = leadResult.exitPivots[i]
+      if (exit) prevExit = exit
+    }
     stats = {
       width: W,
       height: H,
@@ -765,7 +1656,7 @@
       gcodeLines: lines,
       toolpathLength: toolpathLength,
       estimatedMinutes: toolpathLength / feed,
-      travelDistance: selection.travel
+      travelDistance: actualTravel
     }
 
     renderOrderLabels()
@@ -816,6 +1707,7 @@
       isBorder: isBorder,
       label: isBorder ? 'Material border' : ('Path ' + (parseInt(id.replace(/^p/, ''), 10) + 1)),
       length: path.getLength(),
+      hasArea: !!path.hasFill && closed,
       bounds: {
         left: bounds.left,
         top: bounds.top,
@@ -1177,6 +2069,7 @@
       selections.push({
         point: chosen.point,
         tangent: chosen.tangent,
+        startPivot: { x: chosen.startPivot.x, y: chosen.startPivot.y },
         exitPivot: chosen.exitPivot
       })
       cursor = { x: chosen.exitPivot.x, y: chosen.exitPivot.y }
@@ -1244,6 +2137,11 @@
           for (let ofs = 0; ofs < 1 - delta; ofs += delta) {
             addSample(curve.getLocationAtTime(ofs))
           }
+        }
+        // Ensure the end of the last curve is cut exactly (important for
+        // open paths and configured lead-outs).
+        if (i === path.curves.length - 1) {
+          addSample(curve.getLocationAtTime(1))
         }
       }
 
@@ -1668,7 +2566,11 @@
       const el = document.createElement('div')
       el.className = 'order-label' + (info.isBorder ? ' border' : '')
       el.dataset.pathId = info.id
-      el.title = info.label + ' · cut #' + info.index
+      el.title = info.label + ' · cut #' + info.index + ' · click to edit lead-out'
+      el.addEventListener('click', function (e) {
+        e.stopPropagation()
+        if (typeof onOrderLabelClick === 'function') onOrderLabelClick(info.id)
+      })
 
       const num = document.createElement('span')
       num.className = 'order-label-num'
@@ -1754,6 +2656,19 @@
         closed: item.closed,
         isBorder: item.isBorder,
         length: item.length,
+        hasArea: !!item.hasArea,
+        leadInType: item.leadInType || 'none',
+        leadInLength: Number(item.leadInLength) || 0,
+        leadInOverrideType: item.leadInOverrideType || '',
+        leadInOverrideLength: item.leadInOverrideLength === null || item.leadInOverrideLength === undefined
+          ? null
+          : Number(item.leadInOverrideLength),
+        leadOutType: item.leadOutType || 'none',
+        leadOutLength: Number(item.leadOutLength) || 0,
+        leadOutOverrideType: item.leadOutOverrideType || '',
+        leadOutOverrideLength: item.leadOutOverrideLength === null || item.leadOutOverrideLength === undefined
+          ? null
+          : Number(item.leadOutOverrideLength),
         entry: { x: item.entry.x, y: item.entry.y }
       }
     })
@@ -1826,6 +2741,58 @@
     })
   }
 
+  function getSolverPolylines () {
+    return solverPolylines.map(function (line) {
+      return line.map(function (p) { return [p[0], p[1]] })
+    })
+  }
+
+  function getLeadOverlays () {
+    return {
+      leadIns: leadOverlayPolylines.leadIns.map(function (line) {
+        return line.map(function (p) { return [p[0], p[1]] })
+      }),
+      leadOuts: leadOverlayPolylines.leadOuts.map(function (line) {
+        return line.map(function (p) { return [p[0], p[1]] })
+      })
+    }
+  }
+
+  function updateLeadOverrideMap (map, id, updates) {
+    const current = Object.assign({}, map[id] || {})
+    if (updates && typeof updates === 'object') {
+      if ('type' in updates) {
+        const type = String(updates.type || '')
+        if (!type || type === 'global' || type === 'default') delete current.type
+        else if (OVERCUT_MODES.indexOf(type) >= 0) current.type = type
+      }
+      if ('length' in updates) {
+        if (updates.length === '' || updates.length === null || updates.length === undefined) {
+          delete current.length
+        } else {
+          const n = Number(updates.length)
+          if (Number.isFinite(n) && n >= 0) current.length = n
+        }
+      }
+    }
+    if (Object.keys(current).length) map[id] = current
+    else delete map[id]
+  }
+
+  function setPathLeadOut (id, updates) {
+    if (!source || !paperReady) return makeState()
+    updateLeadOverrideMap(pathLeadOutOverrides, id, updates)
+    rebuild()
+    return makeState()
+  }
+
+  function setPathLeadIn (id, updates) {
+    if (!source || !paperReady) return makeState()
+    updateLeadOverrideMap(pathLeadInOverrides, id, updates)
+    rebuild()
+    return makeState()
+  }
+
   function defaultBaseName (fallback) {
     const original = fileName || source && source.fileName || ''
     const base = original.replace(/\.svg$/i, '') || fallback || 'dragknife'
@@ -1875,6 +2842,10 @@
     zoomOut: function () { zoomBy(1 / 1.2) },
     exportSvgText: exportSvgText,
     getReferencePolylines: getReferencePolylines,
+    getSolverPolylines: getSolverPolylines,
+    getLeadOverlays: getLeadOverlays,
+    setPathLeadOut: setPathLeadOut,
+    setPathLeadIn: setPathLeadIn,
     defaultGcodeFileName: defaultGcodeFileName,
     defaultSvgFileName: defaultSvgFileName,
     reorderPaths: reorderPaths,

@@ -53,6 +53,7 @@
   // Profiles
   let customProfiles = []
   let selectedProfileId = 'builtin-standard'
+  let selectedPathId = null
 
   // Views / simulator
   let currentView = '2d'
@@ -76,7 +77,11 @@
       'calibRadius', 'btnApplyCalib',
       'show_order', 'orderBadge', 'orderList', 'orderSummary',
       'btnOrderInnerFirst', 'btnOrderOptimize', 'btnOrderInnerOptimize', 'btnOrderReset',
-      'btnToggleOrder',
+      'btnToggleOrder', 'overcutBadge', 'overcut_mode', 'overcut_distance',
+      'leadin_mode', 'leadin_distance', 'show_fills',
+      'selectedPathPanel', 'selectedPathName', 'btnClearSelectedPath',
+      'path_leadout_type', 'path_leadout_length',
+      'path_leadin_type', 'path_leadin_length', 'selectedPathHint',
       'tab2d', 'tab3d', 'view2d', 'view3d', 'viewInfo', 'threeArea'
     ].forEach(function (id) { els[id] = $(id) })
   }
@@ -135,6 +140,8 @@
     const partial = {}
     if (input.type === 'checkbox') {
       partial[key] = input.checked
+    } else if (input.tagName === 'SELECT') {
+      partial[key] = input.value
     } else {
       if (input.value === '' || input.value === '-') return null
       const val = parseFloat(input.value)
@@ -150,6 +157,7 @@
     const applied = converter.applySettings(partial)
     if (syncInput) syncInputsFromSettings(applied)
     syncOrderVisibilityControls(applied)
+    syncOvercutUi(applied)
     updateProfileUi(applied)
     scheduleSettingsSave(applied)
   }
@@ -484,6 +492,139 @@
     scheduleSettingsSave(applied)
   }
 
+  function syncOvercutUi (settings) {
+    const s = settings || converter.getSettings()
+    const outMode = s.overcut_mode || 'none'
+    const inMode = s.leadin_mode || 'none'
+    if (els.overcutBadge) {
+      const parts = []
+      if (outMode !== 'none') parts.push('Out: ' + (LEAD_OUT_LABELS[outMode] || outMode))
+      if (inMode !== 'none') parts.push('In: ' + (LEAD_OUT_LABELS[inMode] || inMode))
+      els.overcutBadge.textContent = parts.length ? parts.join(' · ') : 'None'
+      els.overcutBadge.classList.toggle('active', parts.length > 0)
+    }
+    if (els.path_leadout_length && Number.isFinite(Number(s.overcut_distance))) {
+      els.path_leadout_length.placeholder = String(s.overcut_distance)
+    }
+    if (els.path_leadin_length && Number.isFinite(Number(s.leadin_distance))) {
+      els.path_leadin_length.placeholder = String(s.leadin_distance)
+    }
+  }
+
+  const LEAD_OUT_LABELS = {
+    none: 'None',
+    line: 'On line',
+    extend: 'Extend'
+  }
+
+  function selectPath (id) {
+    selectedPathId = id || null
+    syncSelectedPathUi(latestState)
+  }
+
+  function clearSelectedPath () {
+    selectedPathId = null
+    syncSelectedPathUi(latestState)
+  }
+
+  function syncSelectedPathUi (state) {
+    const order = (state && state.order) || []
+    if (selectedPathId && !order.some(function (i) { return i.id === selectedPathId })) {
+      selectedPathId = null
+    }
+    document.querySelectorAll('#orderList .order-item').forEach(function (row) {
+      row.classList.toggle('selected', row.dataset.pathId === selectedPathId)
+    })
+    document.querySelectorAll('.order-label').forEach(function (label) {
+      label.classList.toggle('selected', label.dataset.pathId === selectedPathId)
+    })
+    const item = order.find(function (i) { return i.id === selectedPathId }) || null
+    const settings = (state && state.settings) || converter.getSettings()
+    if (els.selectedPathName) els.selectedPathName.textContent = item ? item.label : 'None'
+    if (els.btnClearSelectedPath) els.btnClearSelectedPath.disabled = !item
+
+    if (els.path_leadout_type) {
+      els.path_leadout_type.disabled = !item
+      for (let i = 0; i < els.path_leadout_type.options.length; i++) {
+        const opt = els.path_leadout_type.options[i]
+        opt.disabled = !!item && !item.closed && opt.value === 'line'
+      }
+      els.path_leadout_type.value = item ? (item.leadOutOverrideType || '') : ''
+    }
+    if (els.path_leadout_length) {
+      els.path_leadout_length.disabled = !item
+      els.path_leadout_length.value = item && item.leadOutOverrideLength !== null &&
+        item.leadOutOverrideLength !== undefined
+        ? String(item.leadOutOverrideLength)
+        : ''
+      els.path_leadout_length.placeholder = String(settings.overcut_distance)
+    }
+    if (els.path_leadin_type) {
+      els.path_leadin_type.disabled = !item
+      for (let i = 0; i < els.path_leadin_type.options.length; i++) {
+        const opt = els.path_leadin_type.options[i]
+        opt.disabled = !!item && !item.closed && opt.value === 'line'
+      }
+      els.path_leadin_type.value = item ? (item.leadInOverrideType || '') : ''
+    }
+    if (els.path_leadin_length) {
+      els.path_leadin_length.disabled = !item
+      els.path_leadin_length.value = item && item.leadInOverrideLength !== null &&
+        item.leadInOverrideLength !== undefined
+        ? String(item.leadInOverrideLength)
+        : ''
+      els.path_leadin_length.placeholder = String(settings.leadin_distance)
+    }
+    if (els.selectedPathHint) {
+      if (!item) {
+        els.selectedPathHint.textContent = 'Click an order number or path row to edit its lead-in and lead-out.'
+      } else {
+        const parts = []
+        if (item.leadInType && item.leadInType !== 'none') {
+          parts.push('lead-in ' + (LEAD_OUT_LABELS[item.leadInType] || item.leadInType) +
+            ' · ' + formatLength(item.leadInLength || 0))
+        }
+        if (item.leadOutType && item.leadOutType !== 'none') {
+          parts.push('lead-out ' + (LEAD_OUT_LABELS[item.leadOutType] || item.leadOutType) +
+            ' · ' + formatLength(item.leadOutLength || 0))
+        }
+        const eff = parts.length ? parts.join(' · ') : 'None'
+        els.selectedPathHint.textContent = item.label + ' effective: ' + eff +
+          (item.closed ? '' : ' · open paths support None / Extend.')
+      }
+    }
+  }
+
+  function applySelectedPathLength () {
+    if (!selectedPathId || !els.path_leadout_length) return
+    const raw = els.path_leadout_length.value.trim()
+    if (raw === '') {
+      converter.setPathLeadOut(selectedPathId, { length: null })
+      return
+    }
+    const value = parseFloat(raw)
+    if (!Number.isFinite(value) || value < 0) {
+      syncSelectedPathUi(latestState)
+      return
+    }
+    converter.setPathLeadOut(selectedPathId, { length: value })
+  }
+
+  function applySelectedPathLeadInLength () {
+    if (!selectedPathId || !els.path_leadin_length) return
+    const raw = els.path_leadin_length.value.trim()
+    if (raw === '') {
+      converter.setPathLeadIn(selectedPathId, { length: null })
+      return
+    }
+    const value = parseFloat(raw)
+    if (!Number.isFinite(value) || value < 0) {
+      syncSelectedPathUi(latestState)
+      return
+    }
+    converter.setPathLeadIn(selectedPathId, { length: value })
+  }
+
   function applyOrderStrategy (strategy, label) {
     const before = converter.getState()
     if (!before.hasSource) {
@@ -523,7 +664,10 @@
         row.dataset.pathId = item.id
         row.title = item.label + ' · ' + (item.closed ? 'closed contour' : 'open path') +
           ' · ' + Number(item.length || 0).toFixed(1) + ' mm' +
-          ' · entry X ' + item.entry.x.toFixed(2) + ' Y ' + item.entry.y.toFixed(2)
+          ' · lead-in: ' + (LEAD_OUT_LABELS[item.leadInType] || 'None') +
+          ' · lead-out: ' + (LEAD_OUT_LABELS[item.leadOutType] || 'None') +
+          ' · entry X ' + item.entry.x.toFixed(2) + ' Y ' + item.entry.y.toFixed(2) +
+          ' · click to edit lead-in/lead-out'
 
         const num = document.createElement('span')
         num.className = 'order-num'
@@ -532,10 +676,6 @@
         const name = document.createElement('span')
         name.className = 'order-name'
         name.textContent = item.label
-
-        const meta = document.createElement('span')
-        meta.className = 'order-meta'
-        meta.textContent = formatLength(item.length || 0)
 
         const actions = document.createElement('span')
         actions.className = 'order-item-actions'
@@ -566,8 +706,18 @@
         actions.appendChild(down)
         row.appendChild(num)
         row.appendChild(name)
-        row.appendChild(meta)
+        if (item.leadOutType && item.leadOutType !== 'none') {
+          const leadTag = document.createElement('span')
+          leadTag.className = 'order-lead-tag ' + item.leadOutType
+          leadTag.textContent = LEAD_OUT_LABELS[item.leadOutType] || item.leadOutType
+          leadTag.title = 'Lead-out: ' + (LEAD_OUT_LABELS[item.leadOutType] || item.leadOutType) +
+            ' · ' + formatLength(item.leadOutLength || 0)
+          row.appendChild(leadTag)
+        }
         row.appendChild(actions)
+        row.addEventListener('click', function () {
+          selectPath(item.id)
+        })
         list.appendChild(row)
       })
       list.scrollTop = prevScroll
@@ -628,7 +778,9 @@
 
     updateProfileUi(state.settings)
     syncOrderVisibilityControls(state.settings)
+    syncOvercutUi(state.settings)
     renderOrderList(state)
+    syncSelectedPathUi(state)
     simDirty = true
     if (currentView === '3d') scheduleSimModelUpdate()
   }
@@ -652,7 +804,9 @@
       gcode: state.gcode,
       stats: state.stats,
       settings: state.settings,
-      referencePolylines: converter.getReferencePolylines()
+      referencePolylines: converter.getReferencePolylines(),
+      solverPolylines: converter.getSolverPolylines(),
+      leadOverlays: converter.getLeadOverlays()
     })
     simDirty = false
   }
@@ -813,6 +967,7 @@
     const defaults = converter.resetSettings()
     setInputValues(defaults)
     syncOrderVisibilityControls(defaults)
+    syncOvercutUi(defaults)
     updateProfileUi(defaults)
     scheduleSettingsSave(defaults)
     showToast('Settings reset to defaults.')
@@ -850,6 +1005,30 @@
       applyOrderStrategy('default', 'Default order restored')
     })
 
+    els.btnClearSelectedPath.addEventListener('click', clearSelectedPath)
+    els.path_leadout_type.addEventListener('change', function () {
+      if (!selectedPathId) return
+      converter.setPathLeadOut(selectedPathId, { type: els.path_leadout_type.value })
+    })
+    els.path_leadout_length.addEventListener('change', applySelectedPathLength)
+    els.path_leadout_length.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        applySelectedPathLength()
+        els.path_leadout_length.blur()
+      }
+    })
+    els.path_leadin_type.addEventListener('change', function () {
+      if (!selectedPathId) return
+      converter.setPathLeadIn(selectedPathId, { type: els.path_leadin_type.value })
+    })
+    els.path_leadin_length.addEventListener('change', applySelectedPathLeadInLength)
+    els.path_leadin_length.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        applySelectedPathLeadInLength()
+        els.path_leadin_length.blur()
+      }
+    })
+
     els.tab2d.addEventListener('click', function () { switchView('2d') })
     els.tab3d.addEventListener('click', function () { switchView('3d') })
 
@@ -868,6 +1047,8 @@
     const inputs = document.querySelectorAll('[data-setting]')
     inputs.forEach(function (input) {
       if (input.type === 'checkbox') {
+        input.addEventListener('change', function () { applyPartialFromInput(input, false) })
+      } else if (input.tagName === 'SELECT') {
         input.addEventListener('change', function () { applyPartialFromInput(input, false) })
       } else {
         input.addEventListener('input', function () { schedulePartialFromInput(input) })
@@ -992,6 +1173,7 @@
     converter.init({
       canvas: els.canvas,
       board: els.canvasArea,
+      onOrderLabelClick: selectPath,
       onChange: function (state) {
         updateUiFromState(state)
       }

@@ -170,6 +170,81 @@
           <button id="btnReset" class="btn btn-ghost btn-block">Reset Settings</button>
         </section>
 
+        <section class="card overcut-card">
+          <div class="card-head">
+            <h2>Overcut &amp; Leads</h2>
+            <span id="overcutBadge" class="badge">None</span>
+          </div>
+
+          <div class="field">
+            <label for="overcut_mode">Default lead-out</label>
+            <select id="overcut_mode" data-setting="overcut_mode" class="setting-select">
+              <option value="none">None</option>
+              <option value="line">On line</option>
+              <option value="extend">Extend</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="overcut_distance">Lead-out length</label>
+            <div class="input-wrap"><input id="overcut_distance" data-setting="overcut_distance" type="number" step="0.05" min="0"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="leadin_mode">Default lead-in</label>
+            <select id="leadin_mode" data-setting="leadin_mode" class="setting-select">
+              <option value="none">None</option>
+              <option value="line">On line</option>
+              <option value="extend">Extend</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="leadin_distance">Lead-in length</label>
+            <div class="input-wrap"><input id="leadin_distance" data-setting="leadin_distance" type="number" step="0.05" min="0"><span>mm</span></div>
+          </div>
+
+          <div id="selectedPathPanel" class="selected-path-panel">
+            <div class="selected-path-head">
+              <span class="selected-path-label">Selected path</span>
+              <strong id="selectedPathName">None</strong>
+              <button id="btnClearSelectedPath" class="selected-clear" type="button" title="Clear path selection">×</button>
+            </div>
+            <div class="field">
+              <label for="path_leadout_type">Lead-out type</label>
+              <select id="path_leadout_type" class="setting-select">
+                <option value="">Use default</option>
+                <option value="none">None</option>
+                <option value="line">On line</option>
+                <option value="extend">Extend</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="path_leadout_length">Lead-out length</label>
+              <div class="input-wrap"><input id="path_leadout_length" type="number" step="0.05" min="0" placeholder="default"><span>mm</span></div>
+            </div>
+            <div class="field">
+              <label for="path_leadin_type">Lead-in type</label>
+              <select id="path_leadin_type" class="setting-select">
+                <option value="">Use default</option>
+                <option value="none">None</option>
+                <option value="line">On line</option>
+                <option value="extend">Extend</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="path_leadin_length">Lead-in length</label>
+              <div class="input-wrap"><input id="path_leadin_length" type="number" step="0.05" min="0" placeholder="default"><span>mm</span></div>
+            </div>
+            <p id="selectedPathHint" class="selected-path-hint">Click an order number or path row to edit its lead-in and lead-out.</p>
+          </div>
+
+          <label class="toggle-row" for="show_fills">
+            <span><strong>Show SVG Fills</strong><small>Translucent fill using SVG colours</small></span>
+            <input id="show_fills" data-setting="show_fills" type="checkbox">
+            <span class="switch"></span>
+          </label>
+
+          <p class="settings-hint"><strong>None</strong> adds nothing. <strong>Extend</strong> continues straight in the movement direction (lead-in approaches the start along the start direction; lead-out continues past the end). <strong>On line</strong> (closed paths only) follows the path geometry: lead-in enters along the end portion of the path, lead-out re-traces the beginning of the path. Default is None; select an order number in the preview or a path row to override one path.</p>
+        </section>
+
         <section class="card order-card">
           <div class="card-head">
             <h2>Cut Order</h2>
@@ -220,6 +295,8 @@
                 <span><i class="swatch swatch-material"></i>Material</span>
                 <span><i class="swatch swatch-art"></i>Artwork</span>
                 <span><i class="swatch swatch-path"></i>Knife path</span>
+                <span><i class="swatch swatch-leadin"></i>Lead-in</span>
+                <span><i class="swatch swatch-leadout"></i>Lead-out</span>
                 <span><i class="swatch swatch-arc"></i>Rotation arc</span>
               </div>
               <div class="toolbar-actions">
@@ -254,6 +331,8 @@
               <div class="legend">
                 <span><i class="swatch swatch-cut"></i>Final cut path (blade tip)</span>
                 <span><i class="swatch swatch-pivot"></i>Pivot path (cutter)</span>
+                <span><i class="swatch swatch-leadin"></i>Lead-in</span>
+                <span><i class="swatch swatch-leadout"></i>Lead-out</span>
                 <span><i class="swatch swatch-swivel"></i>Swivel arc</span>
                 <span><i class="swatch swatch-rapid"></i>Rapid (lifted)</span>
                 <span><i class="swatch swatch-sim-art"></i>Artwork</span>

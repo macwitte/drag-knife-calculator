@@ -9,6 +9,8 @@
   // distinguishable in the 3D simulator.
   const COLORS = {
     pivotCut: 0x38bdf8,     // programmed XY pivot path while cutting
+    leadIn: 0xa78bfa,       // lead-in pivot path overlay
+    leadOut: 0x14b8a6,      // lead-out pivot path overlay
     pivotSwivel: 0xfb923c,  // corner swivel drag arcs
     rapid: 0x94a3b8,        // lifted rapid repositioning (dashed)
     zMove: 0x64748b,        // plunge / retract moves
@@ -581,7 +583,10 @@
     const isNewSize = sizeKey !== materialSizeKey
     materialSizeKey = sizeKey
 
-    const parsed = parseGcode(gcode, settings, data.referencePolylines || [], W, H)
+    const solverPolylines = data && data.solverPolylines && data.solverPolylines.length
+      ? data.solverPolylines
+      : null
+    const parsed = parseGcode(gcode, settings, data.referencePolylines || [], W, H, solverPolylines)
     moves = parsed.moves
     totalDuration = parsed.totalDuration
     airSwivelCount = parsed.airSwivelCount || 0
@@ -590,6 +595,7 @@
     buildMaterial()
     buildReference(data.referencePolylines || [])
     buildPlannedToolpath()
+    buildLeadOverlays(data.leadOverlays || null)
     buildTrail()
     buildKnifeModel()
 
@@ -781,6 +787,32 @@
     }
   }
 
+  function buildLeadOverlays (overlays) {
+    if (!overlays) return
+    const maxDim = Math.max(materialW, materialH, 1)
+    const width = Math.max(0.18, maxDim * 0.002)
+    const y = yPivot + 0.02
+    function addLines (lines, color, renderOrder) {
+      if (!lines || !lines.length) return
+      for (let li = 0; li < lines.length; li++) {
+        const line = lines[li]
+        if (!line || line.length < 2) continue
+        const segs = []
+        for (let i = 1; i < line.length; i++) {
+          const a = line[i - 1]
+          const b = line[i]
+          if (!a || !b) continue
+          segs.push(a[0], 0, -a[1], b[0], 0, -b[1])
+        }
+        if (!segs.length) continue
+        const mesh = makeRibbon(segs, width, color, 1.0, y, renderOrder)
+        if (mesh) modelGroup.add(mesh)
+      }
+    }
+    addLines(overlays.leadIns, COLORS.leadIn, 6)
+    addLines(overlays.leadOuts, COLORS.leadOut, 7)
+  }
+
   function addMoveSegments (m, arr, lift) {
     if (m.points && m.points.length > 1) {
       for (let i = 1; i < m.points.length; i++) {
@@ -966,7 +998,7 @@
   // contour point at distance L is the corner itself, so the tip stays pinned
   // there while the blade turns (a valid corner swivel arc).
   // ---------------------------------------------------------------------
-  function applyContourSolver (moves, st, referencePolylines, W, H) {
+  function applyContourSolver (moves, st, referencePolylines, W, H, useCutContours) {
     const L = Math.max(Number(st.knife_size) || 0.35, 0)
     if (!(L > 1e-6) || !moves.length) return
 
@@ -996,7 +1028,7 @@
     if (referencePolylines && referencePolylines.length) {
       for (let i = 0; i < referencePolylines.length; i++) addPolyline(referencePolylines[i])
     }
-    if (st.cut_border && W > 0 && H > 0) {
+    if (!useCutContours && st.cut_border && W > 0 && H > 0) {
       addPolyline([[0, 0], [W, 0], [W, H], [0, H], [0, 0]])
     }
     // The initial alignment cut outside the sheet is a cut line as well. The
@@ -1283,7 +1315,7 @@
   // G-code parser and simulation model
   // ---------------------------------------------------------------------
 
-  function parseGcode (gcode, st, referencePolylines, materialW, materialH) {
+  function parseGcode (gcode, st, referencePolylines, materialW, materialH, solverPolylines) {
     const lines = gcode.split(/\r?\n/)
     const out = []
     let x = 0
@@ -1501,7 +1533,11 @@
     // Search the cutter contour for the blade orientation that puts the tip
     // on the cut line while the tip is engaged in the material (see
     // applyContourSolver). Air moves keep their frozen heading.
-    applyContourSolver(out, st, referencePolylines || [], materialW, materialH)
+    if (solverPolylines && solverPolylines.length) {
+      applyContourSolver(out, st, solverPolylines, materialW, materialH, true)
+    } else {
+      applyContourSolver(out, st, referencePolylines || [], materialW, materialH, false)
+    }
 
     // Build trail segments from cutting moves using trailing-blade kinematics:
     // tip = pivot - L * headingDirection.
