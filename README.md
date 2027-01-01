@@ -50,6 +50,15 @@ Features:
 - Paper.js canvas preview with pan (drag), zoom (wheel / buttons) and fit
 - Drag-knife toolpath generation with trailing-blade offset, path sorting,
   start-point selection, corner rotation arcs and G2/G3 arc output
+- Cut order control for imported SVG paths
+  - Numbered entry-point labels in the 2D preview (toggleable)
+  - Reorder presets: **Inner First**, **Optimize Distance** and
+    **Inner + Optimize** (contour containment plus rapid-travel optimization)
+  - Manual path reordering with per-path move earlier/later controls
+  - Entry points chosen automatically from useful contour anchors/endpoints
+    (corners, curve joins, open-path endpoints and reversed open paths) based
+    on the previous cut position; open paths can be reversed when useful
+  - Rapid travel distance shown for the current cut order
 - All converter settings:
   - Knife offset, XY and Z feed rates
   - Blade width and blade length (used by the 3D knife model)
@@ -68,7 +77,8 @@ Features:
   - Corner-radius calibration: enter the measured corner radius from a test cut
     to set the knife offset; save the result as a custom profile
 - 2D Toolpath / 3D Cut Simulator views
-  - 2D view: adaptive pan/zoom canvas with artwork overlay and rotation arcs
+  - 2D view: adaptive pan/zoom canvas with artwork overlay, rotation arcs and
+    optional cut-order numbers at each path's entry point
   - 3D view: Three.js simulation on the material sheet with a trailing-blade
     knife model driven by the configured knife parameters
   - Shows both paths at once with distinct colours: the programmed pivot path
@@ -221,6 +231,7 @@ assets/
   THREE-LICENSE.txt     Three.js license
   icon.png              Window/application icon
   sample-rectangle.svg  Sample artwork
+  sample-multiple-objects.svg  Multi-object sample with nested contours and an open path
 build/
   icon.ico              Windows executable / installer icon
 dist/                   Built Windows installer and unpacked app (generated)

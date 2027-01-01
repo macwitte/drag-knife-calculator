@@ -74,6 +74,9 @@
       'knifeProfile', 'profileStatus', 'profileSummary', 'btnSaveProfile',
       'btnRevertProfile', 'btnDeleteProfile', 'btnCalibSvg', 'calibDetails',
       'calibRadius', 'btnApplyCalib',
+      'show_order', 'orderBadge', 'orderList', 'orderSummary',
+      'btnOrderInnerFirst', 'btnOrderOptimize', 'btnOrderInnerOptimize', 'btnOrderReset',
+      'btnToggleOrder',
       'tab2d', 'tab3d', 'view2d', 'view3d', 'viewInfo', 'threeArea'
     ].forEach(function (id) { els[id] = $(id) })
   }
@@ -146,6 +149,7 @@
     if (!partial) return
     const applied = converter.applySettings(partial)
     if (syncInput) syncInputsFromSettings(applied)
+    syncOrderVisibilityControls(applied)
     updateProfileUi(applied)
     scheduleSettingsSave(applied)
   }
@@ -460,6 +464,125 @@
     return m + ':' + String(s).padStart(2, '0')
   }
 
+  function syncOrderVisibilityControls (settings) {
+    const s = settings || converter.getSettings()
+    const on = !!s.show_order
+    if (els.btnToggleOrder) {
+      els.btnToggleOrder.classList.toggle('active', on)
+      els.btnToggleOrder.setAttribute('aria-pressed', String(on))
+      els.btnToggleOrder.title = on
+        ? 'Hide cut order numbers in the preview'
+        : 'Show cut order numbers in the preview'
+    }
+    if (els.show_order) els.show_order.checked = on
+  }
+
+  function toggleOrderNumbers () {
+    const current = converter.getSettings()
+    const applied = converter.applySettings({ show_order: !current.show_order })
+    syncOrderVisibilityControls(applied)
+    scheduleSettingsSave(applied)
+  }
+
+  function applyOrderStrategy (strategy, label) {
+    const before = converter.getState()
+    if (!before.hasSource) {
+      showToast('Load an SVG first.', 'error')
+      return
+    }
+    const after = converter.reorderPaths(strategy)
+    const beforeTravel = (before.stats && before.stats.travelDistance) || 0
+    const afterTravel = (after.stats && after.stats.travelDistance) || 0
+    showToast(
+      label + ' — rapid travel ' + formatLength(beforeTravel) + ' → ' + formatLength(afterTravel) + '.',
+      'success'
+    )
+  }
+
+  function renderOrderList (state) {
+    const list = els.orderList
+    if (!list) return
+    const order = state.order || []
+    const hasSource = !!state.hasSource && order.length > 0
+    const prevScroll = list.scrollTop
+    while (list.firstChild) list.removeChild(list.firstChild)
+
+    if (els.orderBadge) els.orderBadge.textContent = hasSource ? (state.orderLabel || 'Auto') : 'Auto'
+
+    if (!hasSource) {
+      const empty = document.createElement('div')
+      empty.className = 'order-empty'
+      empty.textContent = 'Load an SVG to reorder paths.'
+      list.appendChild(empty)
+      if (els.orderSummary) els.orderSummary.textContent = 'Load an SVG to set the cut order.'
+    } else {
+      order.forEach(function (item, idx) {
+        const row = document.createElement('div')
+        row.className = 'order-item' + (item.isBorder ? ' border' : '')
+        row.setAttribute('role', 'listitem')
+        row.dataset.pathId = item.id
+        row.title = item.label + ' · ' + (item.closed ? 'closed contour' : 'open path') +
+          ' · ' + Number(item.length || 0).toFixed(1) + ' mm' +
+          ' · entry X ' + item.entry.x.toFixed(2) + ' Y ' + item.entry.y.toFixed(2)
+
+        const num = document.createElement('span')
+        num.className = 'order-num'
+        num.textContent = String(item.index)
+
+        const name = document.createElement('span')
+        name.className = 'order-name'
+        name.textContent = item.label
+
+        const meta = document.createElement('span')
+        meta.className = 'order-meta'
+        meta.textContent = formatLength(item.length || 0)
+
+        const actions = document.createElement('span')
+        actions.className = 'order-item-actions'
+
+        const up = document.createElement('button')
+        up.type = 'button'
+        up.className = 'order-move-btn'
+        up.textContent = '▲'
+        up.title = 'Move earlier'
+        up.disabled = idx === 0
+        up.addEventListener('click', function (e) {
+          e.stopPropagation()
+          converter.movePath(item.id, -1)
+        })
+
+        const down = document.createElement('button')
+        down.type = 'button'
+        down.className = 'order-move-btn'
+        down.textContent = '▼'
+        down.title = 'Move later'
+        down.disabled = idx === order.length - 1
+        down.addEventListener('click', function (e) {
+          e.stopPropagation()
+          converter.movePath(item.id, 1)
+        })
+
+        actions.appendChild(up)
+        actions.appendChild(down)
+        row.appendChild(num)
+        row.appendChild(name)
+        row.appendChild(meta)
+        row.appendChild(actions)
+        list.appendChild(row)
+      })
+      list.scrollTop = prevScroll
+      if (els.orderSummary) {
+        els.orderSummary.textContent =
+          'Rapid travel ' + formatLength(state.stats && state.stats.travelDistance || 0) +
+          ' · entry points chosen nearest the previous cut.'
+      }
+    }
+
+    ;['btnOrderInnerFirst', 'btnOrderOptimize', 'btnOrderInnerOptimize', 'btnOrderReset'].forEach(function (id) {
+      if (els[id]) els[id].disabled = !hasSource
+    })
+  }
+
   function updateUiFromState (state) {
     latestState = state
     const hasSource = !!state.hasSource
@@ -504,6 +627,8 @@
     els.btnZoomOut.disabled = !hasSource
 
     updateProfileUi(state.settings)
+    syncOrderVisibilityControls(state.settings)
+    renderOrderList(state)
     simDirty = true
     if (currentView === '3d') scheduleSimModelUpdate()
   }
@@ -687,6 +812,7 @@
     cancelPendingInput()
     const defaults = converter.resetSettings()
     setInputValues(defaults)
+    syncOrderVisibilityControls(defaults)
     updateProfileUi(defaults)
     scheduleSettingsSave(defaults)
     showToast('Settings reset to defaults.')
@@ -709,6 +835,20 @@
     els.btnFit.addEventListener('click', function () { converter.fitToView() })
     els.btnZoomIn.addEventListener('click', function () { converter.zoomIn() })
     els.btnZoomOut.addEventListener('click', function () { converter.zoomOut() })
+    els.btnToggleOrder.addEventListener('click', toggleOrderNumbers)
+
+    els.btnOrderInnerFirst.addEventListener('click', function () {
+      applyOrderStrategy('inner-first', 'Inner-first order')
+    })
+    els.btnOrderOptimize.addEventListener('click', function () {
+      applyOrderStrategy('optimize', 'Optimized movement order')
+    })
+    els.btnOrderInnerOptimize.addEventListener('click', function () {
+      applyOrderStrategy('inner-optimize', 'Inner-first optimized order')
+    })
+    els.btnOrderReset.addEventListener('click', function () {
+      applyOrderStrategy('default', 'Default order restored')
+    })
 
     els.tab2d.addEventListener('click', function () { switchView('2d') })
     els.tab3d.addEventListener('click', function () { switchView('3d') })

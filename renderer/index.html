@@ -170,6 +170,29 @@
           <button id="btnReset" class="btn btn-ghost btn-block">Reset Settings</button>
         </section>
 
+        <section class="card order-card">
+          <div class="card-head">
+            <h2>Cut Order</h2>
+            <span id="orderBadge" class="badge">Auto</span>
+          </div>
+
+          <label class="toggle-row" for="show_order">
+            <span><strong>Show Order Numbers</strong><small>Number each path at its entry point in 2D preview</small></span>
+            <input id="show_order" data-setting="show_order" type="checkbox">
+            <span class="switch"></span>
+          </label>
+
+          <div class="order-presets">
+            <button id="btnOrderInnerFirst" class="btn btn-small" title="Cut nested inner contours before the contours that contain them">Inner First</button>
+            <button id="btnOrderOptimize" class="btn btn-small" title="Reorder paths and entry points to minimize rapid travel distance">Optimize Distance</button>
+            <button id="btnOrderInnerOptimize" class="btn btn-small" title="Keep inner contours first while minimizing rapid travel distance">Inner + Optimize</button>
+            <button id="btnOrderReset" class="btn btn-small btn-ghost" title="Restore the default cut order">Default Order</button>
+          </div>
+
+          <div id="orderList" class="order-list" role="list" aria-label="Cut order paths"></div>
+          <p id="orderSummary" class="order-summary">Load an SVG to set the cut order.</p>
+        </section>
+
         <section class="card stats-card">
           <div class="card-head"><h2>Output</h2></div>
           <div class="stats-grid">
@@ -200,6 +223,7 @@
                 <span><i class="swatch swatch-arc"></i>Rotation arc</span>
               </div>
               <div class="toolbar-actions">
+                <button id="btnToggleOrder" class="icon-btn active" title="Show/hide cut order numbers in the preview" aria-pressed="true">Order #</button>
                 <button id="btnZoomOut" class="icon-btn" title="Zoom out">−</button>
                 <button id="btnFit" class="icon-btn" title="Fit to window (Ctrl+0)">Fit</button>
                 <button id="btnZoomIn" class="icon-btn" title="Zoom in">+</button>

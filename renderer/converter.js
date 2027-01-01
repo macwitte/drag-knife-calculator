@@ -17,7 +17,8 @@
     material_thickness: 0.5,
     blade_width: 0.6,
     blade_length: 24,
-    show_original: true
+    show_original: true,
+    show_order: true
   }
 
   const SETTING_LIMITS = {
@@ -61,6 +62,13 @@
   let stats = emptyStats()
   let onChange = null
 
+  // Cut order / entry point state
+  let pathOrder = null // concrete array of path ids ('p0'..., 'border') or null before first resolve
+  let orderLabel = 'Auto'
+  let orderInfo = []
+  let orderLabelsEl = null
+  let orderLabelEls = []
+
   // View transform: screen = (zoom * x + tx, -zoom * y + ty)
   const viewState = { zoom: 1, tx: 0, ty: 0, fitted: false }
   const FIT_PADDING = 48
@@ -72,7 +80,8 @@
       pathCount: 0,
       gcodeLines: 0,
       toolpathLength: 0,
-      estimatedMinutes: 0
+      estimatedMinutes: 0,
+      travelDistance: 0
     }
   }
 
@@ -96,6 +105,13 @@
     paper.settings.insertItems = false
     project = paper.project
     paperReady = true
+
+    if (!orderLabelsEl && boardEl) {
+      orderLabelsEl = document.createElement('div')
+      orderLabelsEl.className = 'order-labels'
+      orderLabelsEl.setAttribute('aria-hidden', 'true')
+      boardEl.appendChild(orderLabelsEl)
+    }
 
     attachPointerHandlers()
     resize()
@@ -320,6 +336,9 @@
     }
     fileName = name || ''
     viewState.fitted = false
+    pathOrder = null
+    orderLabel = 'Auto'
+    orderInfo = []
 
     rebuild()
     fitToView()
@@ -333,12 +352,16 @@
     convertedPaths = []
     gcode = ''
     stats = emptyStats()
+    pathOrder = null
+    orderLabel = 'Auto'
+    orderInfo = []
     if (paperReady) {
       project.clear()
       backgroundLayer = gridLayer = originLayer = ghostLayer = pathLayer = arcLayer = null
       referencePolylines = []
       paper.view.update()
     }
+    renderOrderLabels()
     emitChange()
   }
 
@@ -532,10 +555,11 @@
     }
   }
 
-  function rebuild () {
+  function rebuild (strategy) {
     if (!paperReady || !project) return
     convertedPaths = []
     materialShape = null
+    orderInfo = []
 
     project.clear()
     if (project.layers && project.layers.length) {
@@ -635,23 +659,61 @@
     }
 
     // --- convert artwork to drag-knife paths ----------------------------
-    const rawPaths = basePaths.map(geometryToPaperPath)
+    const rawPaths = []
+    basePaths.forEach(function (geom, index) {
+      const p = geometryToPaperPath(geom)
+      p.pathId = 'p' + index
+      p.isBorder = false
+      rawPaths.push(p)
+    })
     if (settings.cut_border) {
-      rawPaths.push(geometryToPaperPath(borderGeometry(W, H)))
+      const borderPath = geometryToPaperPath(borderGeometry(W, H))
+      borderPath.pathId = 'border'
+      borderPath.isBorder = true
+      rawPaths.push(borderPath)
     }
 
-    let pathList = rawPaths.filter(function (p) {
+    const pathList = rawPaths.filter(function (p) {
       return p.bounds.width > 1e-7 || p.bounds.height > 1e-7
     })
 
     initialKnifePosition = new paper.Point(0, -1 - settings.knife_size)
     initialKnifeTangent = new paper.Point(settings.knife_size, 0)
 
-    pathList = sortPathObjects(pathList)
-    pathList = recalculateStartForPathList(pathList)
-    let dragknifePath = createDragknifePathFromList(pathList)
+    // Build path metadata and candidate entry points from the fresh paths.
+    const entries = pathList.map(function (p, naturalIndex) {
+      return buildPathEntry(p, naturalIndex)
+    })
+
+    const needContainment = strategy === 'inner-first' || strategy === 'inner-optimize'
+    if (needContainment) computeContainment(entries)
+
+    if (strategy) {
+      pathOrder = computeStrategyOrder(strategy, entries)
+      orderLabel = strategy === 'default' ? 'Auto' : (STRATEGY_LABELS[strategy] || 'Custom')
+    }
+
+    const orderedEntries = resolveOrderedEntries(entries)
+    const selection = assignEntryPoints(orderedEntries)
+    const orderedPaths = orderedEntries.map(function (entry) { return entry.path })
+
+    let dragknifePath = createDragknifePathFromList(orderedPaths)
     dragknifePath = adjustDragKnifeAngle(dragknifePath)
     convertedPaths = dragknifePath
+
+    orderInfo = orderedEntries.map(function (entry, idx) {
+      const chosen = selection.selections[idx]
+      return {
+        id: entry.id,
+        index: idx + 1,
+        label: entry.label,
+        closed: entry.closed,
+        isBorder: entry.isBorder,
+        length: entry.length,
+        entry: { x: chosen.point.x, y: chosen.point.y },
+        entryTangent: { x: chosen.tangent.x, y: chosen.tangent.y }
+      }
+    })
 
     // Draw toolpaths.
     dragknifePath.forEach(function (p) {
@@ -702,9 +764,11 @@
       pathCount: convertedPaths.length,
       gcodeLines: lines,
       toolpathLength: toolpathLength,
-      estimatedMinutes: toolpathLength / feed
+      estimatedMinutes: toolpathLength / feed,
+      travelDistance: selection.travel
     }
 
+    renderOrderLabels()
     paper.view.update()
     emitChange()
   }
@@ -713,70 +777,411 @@
   // Drag-knife path algorithm (ported from the original converter)
   // ---------------------------------------------------------------------
 
-  function sortPathObjects (pathList) {
-    pathList.sort(function (aPath, bPath) {
-      const aClockwise = aPath.clockwise
-      const bClockwise = bPath.clockwise
-      const aArea = aPath.bounds.area
-      const bArea = bPath.bounds.area
-      if (aClockwise === true) {
-        if (bClockwise === false) return 1
-      } else if (bClockwise === true) {
-        return -1
+  const STRATEGY_LABELS = {
+    'inner-first': 'Inner first',
+    optimize: 'Optimized',
+    'inner-optimize': 'Inner + optimized'
+  }
+
+  function defaultCompare (a, b) {
+    const aClockwise = a.clockwise
+    const bClockwise = b.clockwise
+    if (aClockwise === true) {
+      if (bClockwise === false) return 1
+    } else if (bClockwise === true) {
+      return -1
+    }
+    const diff = a.area - b.area
+    if (Math.abs(diff) > 1e-9) return diff
+    return a.naturalIndex - b.naturalIndex
+  }
+
+  function innerFirstCompare (a, b) {
+    if (a.isBorder !== b.isBorder) return a.isBorder ? 1 : -1
+    if (a.depth !== b.depth) return b.depth - a.depth
+    const diff = defaultCompare(a, b)
+    return diff !== 0 ? diff : a.naturalIndex - b.naturalIndex
+  }
+
+  function buildPathEntry (path, naturalIndex) {
+    const id = path.pathId || ('p' + naturalIndex)
+    const isBorder = !!path.isBorder
+    const closed = !!path.closed
+    const bounds = path.bounds
+    const entry = {
+      id: id,
+      path: path,
+      naturalIndex: naturalIndex,
+      closed: closed,
+      isBorder: isBorder,
+      label: isBorder ? 'Material border' : ('Path ' + (parseInt(id.replace(/^p/, ''), 10) + 1)),
+      length: path.getLength(),
+      bounds: {
+        left: bounds.left,
+        top: bounds.top,
+        right: bounds.right,
+        bottom: bounds.bottom,
+        width: bounds.width,
+        height: bounds.height,
+        area: bounds.area
+      },
+      area: bounds.area,
+      clockwise: !!path.clockwise,
+      depth: 0,
+      containsIds: [],
+      candidates: []
+    }
+    entry.candidates = buildEntryCandidates(entry)
+    return entry
+  }
+
+  function buildEntryCandidates (entry) {
+    const path = entry.path
+    const offset = Number(settings.knife_size) || 0
+    const candidates = []
+    const segs = path.segments || []
+
+    if (entry.closed) {
+      // A closed contour can start at any segment anchor (corner/curve join).
+      for (let i = 0; i < segs.length; i++) {
+        const seg = segs[i]
+        const outInfo = getSegmentOutInfo(seg)
+        const inInfo = getSegmentInInfo(seg)
+        if (!outInfo.tangent || !inInfo.tangent) continue
+        const startTan = outInfo.tangent
+        const exitTan = inInfo.tangent
+        candidates.push({
+          index: i,
+          reverse: false,
+          point: { x: seg.point.x, y: seg.point.y },
+          tangent: { x: startTan.x, y: startTan.y },
+          startPivot: { x: seg.point.x + startTan.x * offset, y: seg.point.y + startTan.y * offset },
+          exitPivot: { x: seg.point.x + exitTan.x * offset, y: seg.point.y + exitTan.y * offset }
+        })
       }
-      return aArea - bArea
+    } else if (segs.length) {
+      // An open path can be cut from either endpoint (forward or reversed).
+      const first = segs[0]
+      const last = segs[segs.length - 1]
+      const outFirst = getSegmentOutInfo(first).tangent
+      const inLast = getSegmentInInfo(last).tangent
+      if (outFirst && inLast) {
+        candidates.push({
+          index: 0,
+          reverse: false,
+          point: { x: first.point.x, y: first.point.y },
+          tangent: { x: outFirst.x, y: outFirst.y },
+          startPivot: { x: first.point.x + outFirst.x * offset, y: first.point.y + outFirst.y * offset },
+          exitPivot: { x: last.point.x + inLast.x * offset, y: last.point.y + inLast.y * offset }
+        })
+        const revStartTan = { x: -inLast.x, y: -inLast.y }
+        const revExitTan = { x: -outFirst.x, y: -outFirst.y }
+        candidates.push({
+          index: segs.length - 1,
+          reverse: true,
+          point: { x: last.point.x, y: last.point.y },
+          tangent: revStartTan,
+          startPivot: { x: last.point.x + revStartTan.x * offset, y: last.point.y + revStartTan.y * offset },
+          exitPivot: { x: first.point.x + revExitTan.x * offset, y: first.point.y + revExitTan.y * offset }
+        })
+      }
+    }
+
+    if (!candidates.length) {
+      const center = path.bounds.center
+      const point = { x: center.x, y: center.y }
+      candidates.push({
+        index: 0,
+        reverse: false,
+        point: point,
+        tangent: { x: 1, y: 0 },
+        startPivot: point,
+        exitPivot: point
+      })
+    }
+    return candidates
+  }
+
+  function bestCandidate (candidates, prevExit) {
+    let best = null
+    let bestDist = Infinity
+    for (let i = 0; i < candidates.length; i++) {
+      const cand = candidates[i]
+      const dx = cand.startPivot.x - prevExit.x
+      const dy = cand.startPivot.y - prevExit.y
+      const d = Math.sqrt(dx * dx + dy * dy)
+      if (d < bestDist - 1e-9) {
+        best = cand
+        bestDist = d
+      }
+    }
+    return { cand: best, dist: best === null ? 0 : bestDist }
+  }
+
+  function computeContainment (entries) {
+    const closed = entries.filter(function (e) { return e.closed })
+    entries.forEach(function (e) {
+      e.depth = 0
+      e.containsIds = []
     })
-    return pathList
+    for (let i = 0; i < closed.length; i++) {
+      const inner = closed[i]
+      if (inner.isBorder) continue
+      const sample = inner.path.segments && inner.path.segments.length
+        ? inner.path.segments[0].point
+        : inner.path.bounds.center
+      for (let j = 0; j < closed.length; j++) {
+        const outer = closed[j]
+        if (outer === inner || outer.isBorder) continue
+        if (!rectContainsRect(outer.bounds, inner.bounds, 1e-4)) continue
+        // Ignore duplicate contours with identical bounds.
+        if (rectContainsRect(inner.bounds, outer.bounds, 1e-4)) continue
+        if (!outer.path.contains(sample)) continue
+        inner.depth++
+        outer.containsIds.push(inner.id)
+      }
+    }
+    for (let k = 0; k < entries.length; k++) {
+      const entry = entries[k]
+      if (!entry.isBorder) continue
+      entry.depth = 0
+      entry.containsIds = entries.filter(function (e) { return e !== entry }).map(function (e) { return e.id })
+      break
+    }
   }
 
-  function recalculateStartForPathList (pathList) {
-    return pathList.map(function (child) { return recalculateStartOfPath(child) })
-  }
-
-  function recalculateStartOfPath (path) {
-    if (!path.curves || path.curves.length <= 1) return path
-    if (!path.closed) return path
-
-    // Prefer a corner near 90 degrees, otherwise use the sharpest corner.
-    let breakBeforeCurveSegmentsIndex = 0
-    let breakBeforeCurveSegmentsIndexNear90 = 0
-    let edgeFound = false
-    let minAngle = 180
-    let minAngleNear90 = 90
-    for (let idx = 0; idx < path.curves.length; idx++) {
-      const cCurve = path.curves[idx]
-      const edge = getEdgeInfo(cCurve.segment1)
-      const angle = edge.angle
-
-      if (angle < minAngle) {
-        breakBeforeCurveSegmentsIndex = cCurve.segment1.index
-        minAngle = angle
-      }
-      if (Math.abs(angle - 90) < minAngleNear90) {
-        breakBeforeCurveSegmentsIndexNear90 = cCurve.segment1.index
-        minAngleNear90 = Math.abs(angle - 90)
-      }
-      if (Math.abs(angle - 90) < 0.0001) {
-        breakBeforeCurveSegmentsIndex = cCurve.segment1.index
-        edgeFound = true
-        break
-      }
-    }
-
-    if (breakBeforeCurveSegmentsIndex + breakBeforeCurveSegmentsIndexNear90 === 0) {
-      return path
-    }
-    if (!edgeFound && breakBeforeCurveSegmentsIndexNear90 > 0) {
-      breakBeforeCurveSegmentsIndex = breakBeforeCurveSegmentsIndexNear90
-    }
-
+  function rotatePathStart (path, index) {
+    if (!path || !path.closed || !index || index <= 0) return
     const segmentsAll = path.segments
-    const segmentsA = segmentsAll.slice(0, breakBeforeCurveSegmentsIndex)
-    const segmentsB = segmentsAll.slice(breakBeforeCurveSegmentsIndex, segmentsAll.length)
+    if (index >= segmentsAll.length) return
+    const segmentsA = segmentsAll.slice(0, index)
+    const segmentsB = segmentsAll.slice(index)
     path.removeSegments()
     path.addSegments(segmentsB)
     path.addSegments(segmentsA)
-    return path
+  }
+
+  function applyEntryChoice (entry, candidate) {
+    if (!entry || !candidate) return
+    if (entry.closed) {
+      if (candidate.index > 0) rotatePathStart(entry.path, candidate.index)
+    } else if (candidate.reverse) {
+      entry.path.reverse()
+    }
+  }
+
+  function orderCost (ids, itemById, initialPos) {
+    let cursor = initialPos
+    let total = 0
+    for (let i = 0; i < ids.length; i++) {
+      const item = itemById[ids[i]]
+      if (!item) continue
+      const pick = bestCandidate(item.candidates || [], cursor)
+      if (pick.cand) {
+        total += pick.dist
+        cursor = pick.cand.exitPivot
+      }
+    }
+    return total
+  }
+
+  function isValidRelocationOrder (ids, itemById, checkPrecedence) {
+    const position = {}
+    let borderCount = 0
+    for (let i = 0; i < ids.length; i++) {
+      const item = itemById[ids[i]]
+      if (!item) return false
+      position[ids[i]] = i
+      if (item.entry.isBorder) borderCount++
+    }
+    if (borderCount > 1) return false
+    // Border must stay after all artwork paths.
+    if (borderCount === 1) {
+      for (let k = 0; k < ids.length; k++) {
+        if (itemById[ids[k]].entry.isBorder && k !== ids.length - 1) return false
+      }
+    }
+    if (!checkPrecedence) return true
+    for (let i = 0; i < ids.length; i++) {
+      const item = itemById[ids[i]]
+      if (!item || item.entry.isBorder) continue
+      for (let c = 0; c < item.containsIds.length; c++) {
+        const childPos = position[item.containsIds[c]]
+        if (childPos !== undefined && childPos > i) return false
+      }
+    }
+    return true
+  }
+
+  function improveOrderByRelocation (ids, itemById, checkPrecedence) {
+    const initialPos = { x: initialKnifePosition.x, y: initialKnifePosition.y }
+    let current = ids.slice()
+    let bestCost = orderCost(current, itemById, initialPos)
+    for (let round = 0; round < 3; round++) {
+      let improved = false
+      for (let i = 0; i < current.length; i++) {
+        const id = current[i]
+        const without = current.slice(0, i).concat(current.slice(i + 1))
+        let bestTrial = null
+        let bestTrialCost = bestCost
+        for (let pos = 0; pos <= without.length; pos++) {
+          if (pos === i) continue
+          const trial = without.slice(0, pos).concat([id], without.slice(pos))
+          if (!isValidRelocationOrder(trial, itemById, checkPrecedence)) continue
+          const cost = orderCost(trial, itemById, initialPos)
+          if (cost < bestTrialCost - 1e-6) {
+            bestTrial = trial
+            bestTrialCost = cost
+          }
+        }
+        if (bestTrial) {
+          current = bestTrial
+          bestCost = bestTrialCost
+          improved = true
+          break
+        }
+      }
+      if (!improved) break
+    }
+    return current
+  }
+
+  function optimizeOrder (entries, innerFirst) {
+    const itemById = {}
+    const items = entries.map(function (entry) {
+      const item = {
+        entry: entry,
+        candidates: entry.candidates,
+        containsIds: entry.containsIds || [],
+        naturalIndex: entry.naturalIndex
+      }
+      itemById[entry.id] = item
+      return item
+    })
+    if (!items.length) return []
+
+    const remaining = items.slice()
+    const remainingSet = {}
+    items.forEach(function (it) { remainingSet[it.entry.id] = true })
+    const cursor = { x: initialKnifePosition.x, y: initialKnifePosition.y }
+    let ids = []
+
+    while (remaining.length) {
+      let available = remaining
+      if (innerFirst) {
+        const filtered = remaining.filter(function (item) {
+          if (item.entry.isBorder) return remaining.length === 1
+          for (let k = 0; k < item.containsIds.length; k++) {
+            if (remainingSet[item.containsIds[k]]) return false
+          }
+          return true
+        })
+        if (filtered.length) available = filtered
+      } else {
+        const nonBorder = remaining.filter(function (item) { return !item.entry.isBorder })
+        if (nonBorder.length) available = nonBorder
+      }
+
+      let best = null
+      for (let a = 0; a < available.length; a++) {
+        const item = available[a]
+        for (let c = 0; c < item.candidates.length; c++) {
+          const cand = item.candidates[c]
+          const dx = cand.startPivot.x - cursor.x
+          const dy = cand.startPivot.y - cursor.y
+          const d = Math.sqrt(dx * dx + dy * dy)
+          if (!best || d < best.dist - 1e-9 ||
+              (Math.abs(d - best.dist) <= 1e-9 && item.naturalIndex < best.item.naturalIndex)) {
+            best = { item: item, cand: cand, dist: d }
+          }
+        }
+      }
+      if (!best) {
+        best = { item: available[0], cand: available[0].candidates[0], dist: 0 }
+      }
+
+      const chosen = best.item
+      ids.push(chosen.entry.id)
+      cursor.x = best.cand.exitPivot.x
+      cursor.y = best.cand.exitPivot.y
+      remainingSet[chosen.entry.id] = false
+      const idx = remaining.indexOf(chosen)
+      if (idx >= 0) remaining.splice(idx, 1)
+    }
+
+    if (ids.length > 1 && ids.length <= 80) {
+      ids = improveOrderByRelocation(ids, itemById, innerFirst)
+    }
+
+    // Guarantee that the combined preset is never worse than plain inner-first.
+    if (innerFirst) {
+      const baseline = entries.slice().sort(innerFirstCompare).map(function (e) { return e.id })
+      const initialPos = { x: initialKnifePosition.x, y: initialKnifePosition.y }
+      if (orderCost(baseline, itemById, initialPos) < orderCost(ids, itemById, initialPos) - 1e-9) {
+        ids = baseline
+      }
+    }
+    return ids
+  }
+
+  function computeStrategyOrder (strategy, entries) {
+    if (!entries.length) return []
+    if (strategy === 'inner-first') {
+      return entries.slice().sort(innerFirstCompare).map(function (e) { return e.id })
+    }
+    if (strategy === 'optimize') return optimizeOrder(entries, false)
+    if (strategy === 'inner-optimize') return optimizeOrder(entries, true)
+    return entries.slice().sort(defaultCompare).map(function (e) { return e.id })
+  }
+
+  function resolveOrderedEntries (entries) {
+    if (!entries.length) {
+      pathOrder = []
+      return []
+    }
+    const byId = {}
+    entries.forEach(function (e) { byId[e.id] = e })
+    const defaultSorted = entries.slice().sort(defaultCompare)
+    if (!pathOrder || !pathOrder.length) {
+      pathOrder = defaultSorted.map(function (e) { return e.id })
+    } else {
+      const seen = {}
+      const resolved = []
+      pathOrder.forEach(function (id) {
+        if (byId[id] && !seen[id]) {
+          seen[id] = true
+          resolved.push(id)
+        }
+      })
+      defaultSorted.forEach(function (e) {
+        if (!seen[e.id]) {
+          seen[e.id] = true
+          resolved.push(e.id)
+        }
+      })
+      pathOrder = resolved
+    }
+    return pathOrder.map(function (id) { return byId[id] }).filter(Boolean)
+  }
+
+  function assignEntryPoints (orderedEntries) {
+    const selections = []
+    let cursor = { x: initialKnifePosition.x, y: initialKnifePosition.y }
+    let travel = 0
+    for (let i = 0; i < orderedEntries.length; i++) {
+      const entry = orderedEntries[i]
+      const pick = bestCandidate(entry.candidates, cursor)
+      const chosen = pick.cand
+      travel += pick.dist
+      applyEntryChoice(entry, chosen)
+      selections.push({
+        point: chosen.point,
+        tangent: chosen.tangent,
+        exitPivot: chosen.exitPivot
+      })
+      cursor = { x: chosen.exitPivot.x, y: chosen.exitPivot.y }
+    }
+    return { selections: selections, travel: travel }
   }
 
   function createDragknifePathFromList (pathList) {
@@ -791,6 +1196,7 @@
   function createDragknifePath (path) {
     const p = new paper.Path({ insert: false })
     p.original_path = path
+    p.pathId = path.pathId
     p.strokeColor = '#000000'
     p.strokeWidth = 0.4
 
@@ -1249,6 +1655,50 @@
     const ty = viewState.ty
     paper.view.matrix = new paper.Matrix(zoom, 0, 0, -zoom, tx, ty)
     paper.view.update()
+    updateOrderLabels()
+  }
+
+  function renderOrderLabels () {
+    if (!orderLabelsEl) return
+    while (orderLabelsEl.firstChild) orderLabelsEl.removeChild(orderLabelsEl.firstChild)
+    orderLabelEls = []
+    if (!source || !settings.show_order) return
+
+    orderInfo.forEach(function (info) {
+      const el = document.createElement('div')
+      el.className = 'order-label' + (info.isBorder ? ' border' : '')
+      el.dataset.pathId = info.id
+      el.title = info.label + ' · cut #' + info.index
+
+      const num = document.createElement('span')
+      num.className = 'order-label-num'
+      num.textContent = String(info.index)
+      el.appendChild(num)
+
+      const arrow = document.createElement('span')
+      arrow.className = 'order-label-arrow'
+      const angleDeg = Math.atan2(-info.entryTangent.y, info.entryTangent.x) * 180 / Math.PI
+      arrow.style.transform = 'rotate(' + angleDeg.toFixed(1) + 'deg)'
+      el.appendChild(arrow)
+
+      orderLabelsEl.appendChild(el)
+      orderLabelEls.push({ el: el, info: info })
+    })
+    updateOrderLabels()
+  }
+
+  function updateOrderLabels () {
+    if (!orderLabelsEl || !orderLabelEls.length) return
+    const zoom = viewState.zoom
+    const tx = viewState.tx
+    const ty = viewState.ty
+    for (let i = 0; i < orderLabelEls.length; i++) {
+      const item = orderLabelEls[i]
+      const sx = zoom * item.info.entry.x + tx
+      const sy = -zoom * item.info.entry.y + ty
+      item.el.style.left = sx.toFixed(1) + 'px'
+      item.el.style.top = sy.toFixed(1) + 'px'
+    }
   }
 
   function fitToView () {
@@ -1295,16 +1745,36 @@
     zoomAt(w / 2, h / 2, factor)
   }
 
+  function getOrderInfo () {
+    return orderInfo.map(function (item) {
+      return {
+        id: item.id,
+        index: item.index,
+        label: item.label,
+        closed: item.closed,
+        isBorder: item.isBorder,
+        length: item.length,
+        entry: { x: item.entry.x, y: item.entry.y }
+      }
+    })
+  }
+
+  function makeState () {
+    return {
+      gcode: gcode,
+      stats: stats,
+      settings: getSettings(),
+      fileName: fileName,
+      hasSource: !!source,
+      warnings: warnings.slice(),
+      order: getOrderInfo(),
+      orderLabel: orderLabel
+    }
+  }
+
   function emitChange () {
     if (typeof onChange === 'function') {
-      onChange({
-        gcode: gcode,
-        stats: stats,
-        settings: getSettings(),
-        fileName: fileName,
-        hasSource: !!source,
-        warnings: warnings.slice()
-      })
+      onChange(makeState())
     }
   }
 
@@ -1370,6 +1840,27 @@
     return defaultBaseName('dragknife') + '-toolpath.svg'
   }
 
+  function reorderPaths (strategy) {
+    if (!source || !paperReady) return makeState()
+    rebuild(strategy || 'default')
+    return makeState()
+  }
+
+  function movePath (id, delta) {
+    if (!source || !paperReady || !pathOrder) return makeState()
+    const idx = pathOrder.indexOf(id)
+    if (idx < 0) return makeState()
+    const target = idx + Number(delta)
+    if (!Number.isFinite(target) || target < 0 || target >= pathOrder.length) return makeState()
+    const next = pathOrder.slice()
+    next[idx] = next[target]
+    next[target] = id
+    pathOrder = next
+    orderLabel = 'Custom'
+    rebuild()
+    return makeState()
+  }
+
   global.DragKnifeConverter = {
     DEFAULT_SETTINGS: DEFAULT_SETTINGS,
     init: init,
@@ -1386,15 +1877,9 @@
     getReferencePolylines: getReferencePolylines,
     defaultGcodeFileName: defaultGcodeFileName,
     defaultSvgFileName: defaultSvgFileName,
-    getState: function () {
-      return {
-        gcode: gcode,
-        stats: stats,
-        settings: getSettings(),
-        fileName: fileName,
-        hasSource: !!source,
-        warnings: warnings.slice()
-      }
-    }
+    reorderPaths: reorderPaths,
+    resetOrder: function () { return reorderPaths('default') },
+    movePath: movePath,
+    getState: makeState
   }
 })(window)

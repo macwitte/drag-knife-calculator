@@ -69,6 +69,12 @@ together in the project root. It does not require an internet connection.
   viewBox and `preserveAspectRatio` handling.
 - Trailing-blade compensation using the configured knife offset.
 - Automatic path sorting and start-point selection to shorten rapid travel.
+- Cut order control: **Inner First**, **Optimize Distance** and
+  **Inner + Optimize** presets plus manual move earlier/later reordering.
+- Useful entry points chosen per path (segment anchors/corners, open-path
+  endpoints, and open-path reversal) nearest the previous cut position.
+- Optional numbered cut-order labels at each path's entry point in the 2D
+  preview.
 - Corner rotation detection based on a configurable angle threshold.
 - G2/G3 corner swivel arcs centred on the contour corners.
 - Absolute G-code in millimetres with incremental I/J arc centres
@@ -104,7 +110,29 @@ together in the project root. It does not require an internet connection.
 - Paper.js canvas with adaptive pan/zoom and fit-to-window.
 - Artwork overlay and compensated knife path.
 - Highlighted rotation arcs at corners.
+- Optional cut-order numbers and entry-direction arrows at each path's entry
+  point, toggled with **Order #** in the preview toolbar or **Show Order
+  Numbers** in the Cut Order card.
 - Interactive zoom buttons and mouse-wheel zoom.
+
+### Cut order
+
+- The **Cut Order** card lists every cut path in execution order with its
+  number, name, length and move earlier/later buttons.
+- **Inner First** orders nested contours from the innermost to the outermost
+  (material border last).
+- **Optimize Distance** reorders paths and chooses entry points to minimize
+  rapid travel between paths, keeping the material border last.
+- **Inner + Optimize** keeps inner-before-outer containment constraints while
+  also minimizing rapid travel.
+- **Default Order** restores the automatic default ordering.
+- The converter automatically selects a useful entry point for each path:
+  closed contours start at the segment anchor/corner nearest the previous cut
+  end, and open paths can start at either endpoint (reversing the path when
+  that is shorter). The rapid travel distance for the current order is shown
+  under the list.
+- Changing an order preset or manually moving a path updates the G-code, the
+  2D preview and the 3D simulator.
 
 ### 3D cut simulator
 
@@ -264,6 +292,14 @@ accepts SVG files.
 
 Contains all machine and knife settings. See [Settings Reference](#8-settings-reference).
 
+#### Cut Order
+
+- **Show Order Numbers** toggle for entry-point labels in the 2D preview.
+- **Inner First**, **Optimize Distance**, **Inner + Optimize** and
+  **Default Order** reorder presets.
+- Scrollable path order list with **▲**/**▼** buttons to manually move paths
+  earlier or later and a summary of rapid travel between paths.
+
 #### Output
 
 Shows:
@@ -300,6 +336,7 @@ Shows:
 | Mirror X | Off | Mirror the artwork horizontally before converting. |
 | Cut Border | On | Add a rectangular border following the material sheet bounds. |
 | Show Artwork | On | Overlay the original artwork in the 2D preview. |
+| Show Order Numbers | On | Show cut-order numbers and entry-direction arrows in the 2D preview. |
 
 Some fields accept negative or larger values where useful for machine offsets,
 but the safe defaults should be used first.
@@ -752,13 +789,19 @@ files.
 1. `normalizeSvgForImport` prepares the SVG.
 2. Paper.js imports the document; raw paths are collected.
 3. The material bounds are found and artwork is normalized/scaled.
-4. `createDragknifePath` samples each curve at `Precision`, offsets each point
+4. Path metadata and entry-point candidates are built for each contour:
+   closed paths offer every segment anchor as a candidate start, while open
+   paths offer both endpoints and direction. The cut order is resolved from
+   the manual/preset order; closed nested contours can be ordered inner-first
+   using containment depth, and the optimize presets select the next path and
+   entry point by nearest rapid travel.
+5. `createDragknifePath` samples each curve at `Precision`, offsets each point
    along the local tangent by `Knife Offset`, merges points within
    `Curve Quality`, and inserts G2/G3 arcs at corners above
    `Angle Threshold`.
-5. `adjustDragKnifeAngle` adds swivel arcs between consecutive paths as needed.
-6. `generateGcode` emits the Mach3 dialect with numbered lines and headers.
-7. Reference polylines at 0.75 mm sampling are exposed to the 3D simulator for
+6. `adjustDragKnifeAngle` adds swivel arcs between consecutive paths as needed.
+7. `generateGcode` emits the Mach3 dialect with numbered lines and headers.
+8. Reference polylines at 0.75 mm sampling are exposed to the 3D simulator for
    visualization and the contour solver.
 
 ### Simulator overview
