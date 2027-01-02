@@ -10,6 +10,9 @@ CycloneDX SBOM is [sbom.cdx.json](docs/sbom.cdx.json).
 
 ## Screenshots
 
+All screenshots below are captured from the running Electron application with
+`npm run capture:docs-screenshot` and show the current user interface.
+
 ### 2D Toolpath view
 
 ![2D Toolpath view](docs/screenshots/2d-toolpath.png)
@@ -17,7 +20,18 @@ CycloneDX SBOM is [sbom.cdx.json](docs/sbom.cdx.json).
 The 2D view shows the artwork with translucent SVG fill colours, the compensated
 knife path, lead-in/lead-out extensions (violet/teal), corner rotation arcs,
 numbered entry-point handles with in/out direction arrows, machine settings and
-generated G-code.
+the generated G-code. The draggable divider above the G-code Output area is
+visible below the preview; this capture shows a restored project, so the
+metadata-aware **Save** action is available beside **Export SVG**, **Save
+G-code** and **Copy**.
+
+### Empty state and dropping an SVG
+
+![Empty application window](docs/screenshots/startup-empty-state.png)
+
+Before a drawing is loaded, the preview explains how to open or drop an SVG,
+the G-code Output area shows its placeholder, and the **Source File** card
+provides the drop zone.
 
 ### Save after the first SVG export
 
@@ -26,21 +40,79 @@ generated G-code.
 This capture starts with an ordinary SVG, exports it once, and then shows the
 new **Save** action beside **Export SVG**, **Save G-code** and **Copy**.
 
-### Cut order, entry sliding and swivel reduction
+### Toolpath & Quality settings
 
-![Cut order panel](docs/screenshots/2d-cut-order.png)
+![Toolpath and Quality card](docs/screenshots/2d-toolpath-quality.png)
 
-The **Cut Order** panel provides an **Optimize Order** dialog with options for
-travel distance, inner-first ordering, SVG groups, border-last ordering,
-swivel-arc reduction, cut start positions and cut directions, plus manual path
-reordering, per-path lead-in/lead-out tags and a rapid-travel summary.
+The **Toolpath & Quality** card groups **Precision**, **Curve Quality**,
+**Angle Threshold**, **2D Line Width**, **3D Line Width**, **Mirror X**, **Cut
+Border**, **Show Artwork**, **Show SVG Fills**, **Show Order Numbers** and
+**Reset Settings**. Contextual help is available through the `i` tooltips next
+to each control.
+
+### Overcut, lead-in/lead-out and SVG fills
 
 ![Overcut and lead controls](docs/screenshots/2d-overcut.png)
 
-Selecting an order number or path row opens the **Path Details** card for
-sliding the closed-path entry point, choosing cut direction, overriding
-lead-in/lead-out type and length, and seeing the effective lead settings. SVG
-fills can be toggled and shaded with their source SVG colours.
+The **Overcut & Leads** card sets the global default lead-in and lead-out types
+(**None**, **On line**, **Extend**) and lengths. The preview shows the resulting
+violet lead-in and teal lead-out overlays together with translucent SVG fills.
+
+### Path Details
+
+![Path Details card](docs/screenshots/2d-path-details.png)
+
+Selecting an order number or path row opens the **Path Details** card below
+**Cut Order**. It provides the per-path **Cutting direction** (`Auto`, `Normal`,
+`Reversed`), the closed-path **Entry position** slider with **Auto** reset,
+per-path lead-in/lead-out type and length overrides, and an effective
+lead-in/lead-out summary. The selected path is highlighted in the preview.
+
+### Cut order
+
+![Cut order panel](docs/screenshots/2d-cut-order.png)
+
+The **Cut Order** card lists every path in execution order with individual
+move earlier/later buttons and a rapid-travel summary. Clicking **Optimize
+Order** opens the optimization options dialog.
+
+### Optimize Cut Order dialog
+
+![Optimize Cut Order dialog](docs/screenshots/2d-optimize-order.png)
+
+The **Optimize Cut Order** dialog replaces the former preset buttons and
+**Reduce Swivel Arcs** toggle. It offers toggles for minimizing travel distance,
+cutting inner contours first, keeping SVG groups together, cutting the material
+border last, minimizing swivel arcs, optimizing cut start positions and
+optimizing cut direction. **Apply** runs the optimizer and persists the choices
+in local settings and exported SVG metadata; **Cancel**, the close button,
+backdrop click or `Escape` closes without changing the current order or
+options.
+
+### Initial alignment
+
+![Initial Alignment card](docs/screenshots/2d-initial-alignment.png)
+
+The **Initial Alignment** card configures the optional horizontal (+X)
+alignment cut below the material. The green line is visible below the sheet in
+the preview, and the same cut is included in the G-code and 3D simulator.
+
+### G-code Output resizing
+
+![Resized G-code Output area](docs/screenshots/gcode-output-resize.png)
+
+Drag the divider between the preview and **G-code Output** to resize the output
+area. When the divider is focused, arrow keys resize it (`Shift` for larger
+steps), `Home`/`End` choose the minimum/maximum height and double-click resets
+the default height. The chosen height is remembered between launches.
+
+### Calibration and knife profiles
+
+![Calibration pattern in 2D view](docs/screenshots/2d-calibration.png)
+
+The **Knife Profile** card manages built-in and custom profiles, loads the
+120 mm calibration pattern and expands the **Corner-radius calibration** helper
+to estimate **Knife Offset** from a measured corner radius.
 
 ### 3D Cut Simulator
 
@@ -48,7 +120,8 @@ fills can be toggled and shaded with their source SVG colours.
 
 The 3D simulation shows the material sheet, the programmed pivot path, lead-in
 and lead-out pivot overlays, corner swivel arcs and the final blade-tip cut
-trail together, colour-coded by movement type.
+trail together, colour-coded by movement type, with a HUD and timeline
+controls.
 
 ### Follow Knife
 
@@ -60,13 +133,13 @@ rotation around the corner is easy to inspect. The orange ring and vertical
 line show the pivot centre on the material plane, and the yellow ring marks
 the blade-tip XY.
 
-### Calibration pattern
+### 3D depth warnings
 
-![Calibration pattern in 2D view](docs/screenshots/2d-calibration.png)
+![3D rotation-depth warning](docs/screenshots/3d-depth-warning.png)
 
-The built-in 120 mm calibration pattern includes a sheet border, square,
-circle, diamond and star to verify scale, cut depth, tracking and corner
-swivel behaviour.
+When **Rotation Depth** or **Cut Depth** is at or above **Material Thickness**,
+the 3D view shows an orange warning banner and simulates lifted swivel arcs with
+a frozen blade heading.
 
 Features:
 
@@ -91,6 +164,10 @@ Features:
   - Manual entry-point sliding on closed paths: slide the **Entry position**
     slider in the Path Details card or drag the numbered handle along the
     path; **Auto** restores automatic entry selection
+  - Per-path **Cutting direction** override (`Auto`, `Normal`, `Reversed`) in
+    the Path Details card; closed contours are rewound and open paths start
+    from the selected endpoint. Overrides are saved in exported project
+    metadata
   - Order-number handles show two direction arrows: violet for the effective
     entry/start direction and teal for the exit/end direction (updated when
     lead-in/lead-out is active)
@@ -125,7 +202,8 @@ Features:
   - Global default strategies and lengths for both lead-in and lead-out, plus
     per-path type and length overrides
   - Select an order number in the 2D preview or a path row in Cut Order to
-    edit that path's lead-in and lead-out
+    edit that path's cutting direction, lead-in and lead-out in the Path
+    Details card
   - Lead-ins and lead-outs are included in the 2D preview, G-code, SVG export
     and the 3D simulator (with violet lead-in and teal lead-out pivot-path
     overlays); entry points are still chosen from useful path anchors
@@ -137,7 +215,10 @@ Features:
   - Move, rotation and cut depth
   - Material thickness (G-code header comment)
   - Precision, curve quality, angle threshold
-  - Mirror X, cut material border, show artwork overlay
+  - 2D line width and 3D line width (0 = automatic in 3D)
+  - Mirror X, cut material border, show artwork overlay, show SVG fills and
+    show order numbers
+  - Contextual `i` info tooltips on controls throughout the interface
 - Knife profile manager with built-in presets and custom profiles
   - Fine Detail (0.25 mm), Standard (0.35 mm), Deep Cut (0.50 mm),
     Heavy Duty (0.80 mm)
@@ -192,18 +273,24 @@ Features:
     pointer (wheel), Follow Knife and Reset View
   - HUD showing state, pivot X/Y/Z, blade tip X/Y/Z and blade heading
 - G-code output with proper XY feed-rate restoration after Z moves and a
-  **Height** slider in the G-code Output toolbar to resize the output area
+  draggable divider that resizes the output area (arrow keys when focused,
+  `Home`/`End`, double-click resets; height is remembered between launches)
 - Unit-aware SVG import: `mm`, `cm`, `in`, `pt`, `pc` and `px` root sizes,
   viewBox and preserveAspectRatio handling; warning for ignored text or images
 - Copy G-code, save G-code (`.tap`, `.nc`, `.gcode`, `.txt`)
 - Export generated toolpath as clean SVG in millimetres
 - Project metadata embedded in exported SVG
-  - Stores current settings, cut order, per-path lead-in/lead-out overrides and
-    the original source artwork in a `<metadata id="dragknife-project">` block
+  - Stores current settings (including optimizer options), cut order, per-path
+    lead-in/lead-out overrides, cutting-direction overrides and manual entry
+    offsets plus the original source artwork in a
+    `<metadata id="dragknife-project">` block
   - Reopening the exported SVG restores the project settings and editable artwork
   - Content hashes verify the SVG and embedded source are unchanged; if the SVG
     was modified externally, stored settings are ignored safely with a warning
-- Settings persistence between launches
+- Open, export and save dialogs remember the last used directory between
+  launches (`dialog-state.json` in the application user-data folder)
+- Settings, custom profiles, the G-code Output divider height and the last
+  dialog directory persist between launches
 - Windows NSIS installer configuration (x64)
 
 ## Knife profiles and calibration
@@ -266,10 +353,14 @@ frozen and shows a warning.
 | `Ctrl+2` | 3D Cut Simulator view |
 | `Space` | Play/pause the 3D simulator (when the 3D view is active) |
 | `Ctrl+0` | Fit drawing to window (2D view) |
-| `Ctrl+R` | Reset settings to defaults |
+| `Ctrl+R` | Reset settings to defaults (installed build); reload the window in development |
+| `Ctrl+Alt+R` | Reset settings to defaults (development build only) |
 
-In the 2D toolbar you can also zoom with the **−** / **+** buttons or the mouse
-wheel, and pan by dragging.
+In development, `Ctrl+Shift+I` toggles DevTools from the application menu.
+
+The 2D toolbar also provides zoom with the **-** / **+** buttons, and you can
+zoom with the mouse wheel and pan by dragging. In the 3D view, the timeline
+slider supports mouse-wheel scrubbing (`Shift`+wheel for finer steps).
 
 
 ## Run from source

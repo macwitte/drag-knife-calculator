@@ -80,8 +80,10 @@ together in the project root. It does not require an internet connection.
 - Overcut / lead-in and lead-out with **None**, **On line** (closed paths
   only, following the path geometry) and **Extend** (straight movement
   direction) types plus configurable lengths, global default strategies and
-  per-path overrides (selectable from preview order numbers or the Cut Order
-  list).
+  per-path overrides (selectable from preview order numbers, the Cut Order
+  list or the Path Details card).
+- Per-path cutting-direction override (**Auto**, **Normal**, **Reversed**) in
+  the Path Details card, persisted in exported SVG project metadata.
 - Filled SVG objects are shaded translucently with their SVG colours.
 - Corner rotation detection based on a configurable angle threshold.
 - G2/G3 corner swivel arcs centred on the contour corners.
@@ -89,10 +91,17 @@ together in the project root. It does not require an internet connection.
   (`G90`, `G91.1`, `G21`, `G17`).
 - Proper XY feed-rate restoration after Z moves.
 - Settings for XY/Z feed rates, move/rotation/cut depth, knife dimensions,
-  material thickness, sampling precision, curve quality and corner threshold.
-- Mirror X, cut material border and show artwork overlay options.
-- G-code preview in the lower output panel with copy and save actions.
+  material thickness, sampling precision, curve quality, corner threshold and
+  configurable 2D/3D toolpath line widths.
+- Mirror X, cut material border, show artwork overlay, show SVG fills and show
+  order numbers options.
+- G-code preview in the lower output panel with copy and save actions and a
+  draggable divider to resize the output area (arrow keys, `Home`/`End` and
+  double-click reset are supported; the height is remembered).
 - Clean SVG export of the compensated knife path in millimetres.
+- Contextual `i` info tooltips on controls throughout the interface.
+- Open, export and save dialogs remember the last used directory between
+  launches (`dialog-state.json` in the application user-data folder).
 
 ### Knife profiles and calibration
 
@@ -122,6 +131,10 @@ together in the project root. It does not require an internet connection.
   point, toggled with **Order #** in the preview toolbar or **Show Order
   Numbers** in the Toolpath & Quality card.
 - Interactive zoom buttons and mouse-wheel zoom.
+- Configurable 2D line width; highlighted rotation arcs and lead overlays scale
+  with it.
+- Startup empty state with a drop zone and **Open SVG** button; drag and drop
+  works anywhere in the window.
 
 ### Overcut / lead-in, lead-out and SVG fills
 
@@ -163,11 +176,16 @@ Per-path editing:
   below Cut Order shows its cutting direction plus lead-in/lead-out type and
   length overrides (leave a field empty to use the default). The panel also
   shows the effective lead-ins and lead-outs.
+- **Cutting direction** offers **Auto** (let the optimizer/automatic entry
+  selection choose), **Normal** (keep the original SVG winding/direction) and
+  **Reversed** (cut the opposite way; for open paths this selects the starting
+  endpoint). Direction overrides are stored in exported project metadata.
 - Lead-ins and lead-outs are integrated into the drag-knife swivel/tangent
   handling, shown as violet (lead-in) and teal (lead-out) overlays in both the
   2D and 3D previews, included in G-code and SVG export, and followed by the 3D
   simulator. Entry points remain on the contour and can be optimized with the
-  **Optimize Order** dialog.
+  **Optimize Order** dialog (including the **Optimize cut start positions** and
+  **Optimize cut direction** options).
 
 **Show SVG Fills** draws filled SVG objects in the 2D preview using their SVG
 fill colour at reduced opacity so the artwork stays visible through the
@@ -201,8 +219,9 @@ shading. Compound holes are rendered correctly.
     unless a path direction override is set.
 - **Apply** runs the optimizer with the selected options and stores them with
   the local settings and exported SVG project metadata. **Cancel**, the close
-  button or **Escape** closes the dialog without changing the current order or
-  options.
+  button, clicking the backdrop or **Escape** closes the dialog without
+  changing the current order or options. The dialog layout is keyboard
+  accessible (focus stays inside the dialog while open).
 - **Manual entry sliding**: for a selected closed path, use the **Entry
   position** slider in the Path Details panel or drag the numbered order
   handle along the path in the 2D preview. This fixes the entry at the chosen
@@ -236,10 +255,13 @@ shading. Compound holes are rendered correctly.
   cut path for straight cuts, curves, sharp corners and large knife offsets.
 - Advanced corner swivel arcs keep the blade tip pinned on the corner while the
   pivot orbits it.
-- Optional Follow Knife camera, slow-motion swivel playback, timeline scrub,
-  play/pause, restart and 0.25×–10× playback speeds.
+- Optional Follow Knife camera, slow-motion swivel playback, timeline scrub
+  (mouse wheel scrubbing with `Shift` for fine steps), play/pause, restart and
+  0.25×-10× playback speeds.
 - HUD showing state, pivot X/Y/Z, blade tip X/Y/Z and blade heading.
-- Warning banner when rotation depth or cut depth is at/above the material top.
+- Configurable 3D line width (0 = automatic width scaled to the material).
+- Warning banner when rotation depth or cut depth is at/above the material top,
+  and frozen heading for swivel arcs simulated in the air.
 
 ---
 
@@ -328,7 +350,9 @@ npm run release
 Use `npm run release -- --skip-build` for metadata/documentation only or
 `--skip-docs` to skip PDF generation. Individual steps are available as
 `npm run generate:sbom`, `npm run generate:license`, `npm run docs:pdf` and
-`npm run check`.
+`npm run check`. `npm run capture:docs-screenshot` regenerates all documentation
+screenshots from the running renderer; the GitHub release workflow runs it
+automatically before preparing release assets.
 
 Output:
 
@@ -364,6 +388,12 @@ uses `src\assets\icons\icon.ico` and packages `src/**/*`, `LICENSE` and
    Use **Follow Knife** to inspect corners and the blade-tip path.
 7. Save or copy the G-code from the output panel.
 
+![Startup empty state](screenshots/startup-empty-state.png)
+
+Before opening a drawing, the preview shows the empty-state prompt and **Open
+SVG** button. You can also click the **Source File** drop zone or drop an SVG
+file anywhere in the window.
+
 A bundled sample is available at `samples\rectangle.svg`.
 
 ---
@@ -372,11 +402,22 @@ A bundled sample is available at `samples\rectangle.svg`.
 
 ### Title bar and top actions
 
-- **Open SVG** — load an SVG file into the converter.
+- **Open SVG** - load an SVG file into the converter.
 - **Export SVG** - save the compensated toolpath as a clean SVG in millimetres, with embedded project metadata for round-trip loading.
-- **Save G-code** — save the generated G-code (`.tap`, `.nc`, `.gcode`, `.txt`).
-- **Copy** — copy the generated G-code to the clipboard.
+- **Save G-code** - save the generated G-code (`.tap`, `.nc`, `.gcode`, `.txt`).
+- **Copy** - copy the generated G-code to the clipboard.
+- **Save** - appears after exporting an SVG or loading an exported/restored
+  project; overwrites the current metadata-enabled SVG without another
+  location prompt.
+- Open, export and save dialogs remember the last used directory across
+  launches (`dialog-state.json` in the application user-data folder).
 - A version badge appears beside the subtitle, for example `v1.5.3`.
+
+### Contextual help
+
+Most controls have a small `i` button next to their label. Hover or focus the
+button to read a tooltip explaining the setting; clicking an `i` icon inside a
+toggle label does not toggle the control.
 
 ### Left sidebar
 
@@ -405,9 +446,15 @@ Contains all machine and knife settings. See [Settings Reference](#8-settings-re
 
 #### Toolpath & Quality
 
-- Sampling precision, curve quality, angle threshold, mirror X, cut border,
-  show artwork, **Show SVG Fills**, show order numbers and **Reset Settings**
-  controls.
+- **Precision**, **Curve Quality** and **Angle Threshold** control toolpath
+  sampling and corner detection.
+- **2D Line Width** sets the stroke width of toolpath lines, rotation arcs and
+  lead overlays in the 2D preview.
+- **3D Line Width** sets the width of toolpath ribbons in the 3D simulator
+  (`0` = automatic width scaled to the material size).
+- **Mirror X**, **Cut Border**, **Show Artwork**, **Show SVG Fills** and **Show
+  Order Numbers** toggle preview/geometry options.
+- **Reset Settings** restores converter settings to their defaults.
 
 #### Overcut & Leads
 
@@ -417,9 +464,15 @@ Contains all machine and knife settings. See [Settings Reference](#8-settings-re
 #### Path Details
 
 - Shown below Cut Order for the selected path (click an order number or path
-  row): cutting direction override, **Entry position** slider + **Auto** reset
-  for closed paths, per-path lead-in/lead-out type overrides, per-path length
-  overrides, and the effective lead-in/lead-out summary.
+  row): **Cutting direction** (`Auto`, `Normal`, `Reversed`), **Entry
+  position** slider + **Auto** reset for closed paths, per-path lead-in/lead-out
+  type overrides, per-path length overrides, and the effective lead-in/lead-out
+  summary.
+- `Auto` lets the optimizer/automatic entry selection choose the orientation;
+  `Normal` keeps the original SVG winding/direction; `Reversed` cuts the
+  opposite way. For open paths, `Normal`/`Reversed` select the starting
+  endpoint.
+- Clicking a 2D order handle scrolls the sidebar to this card.
 
 #### Initial Alignment
 
@@ -460,9 +513,10 @@ Shows:
 - Estimated toolpath length.
 - Estimated cut time.
 - G-code output text area with **Copy** and **Save .tap** actions. Drag the
-  divider between the preview and the output area to resize it (arrow keys work
-  when focused; double-click resets to the default height). The chosen height is
-  remembered between launches.
+  divider between the preview and the output area to resize it (arrow keys
+  resize when focused, `Shift` uses larger steps, `Home`/`End` pick
+  minimum/maximum, double-click resets to the default height). The chosen
+  height is remembered between launches in the renderer UI preferences.
 
 ### View tabs
 
@@ -560,6 +614,12 @@ Open the **Knife Profile** card to select, modify and save profiles.
 
 The calibration sheet also contains a circle, diamond and star so you can check
 scale, tracking, over/under-cut and corner swivel behaviour.
+
+![Calibration pattern and corner-radius calibration](screenshots/2d-calibration.png)
+
+The **Knife Profile** card manages built-in and custom profiles, loads the
+120 mm calibration pattern and expands **Corner-radius calibration** to enter a
+measured corner radius.
 
 ### Tips for choosing a rotation depth
 
@@ -679,9 +739,105 @@ G-code** and **Copy**.
   along the path to move the entry point.
 - The current material boundary and grid are drawn for reference.
 
-![Cut order panel](screenshots/2d-cut-order.png)
+### Toolpath & Quality panel
+
+![Toolpath and Quality card](screenshots/2d-toolpath-quality.png)
+
+- **Precision** controls the maximum curve sampling step in millimetres.
+- **Curve Quality** controls tangent-angle merging of curve samples.
+- **Angle Threshold** sets the minimum corner turn angle that inserts a G2/G3
+  swivel arc.
+- **2D Line Width** controls toolpath stroke thickness in the 2D preview;
+  highlighted rotation arcs and lead overlays scale proportionally.
+- **3D Line Width** controls ribbon thickness in the 3D simulator (`0` selects
+  automatic width).
+- **Mirror X**, **Cut Border**, **Show Artwork**, **Show SVG Fills** and **Show
+  Order Numbers** toggle preview and geometry options. **Show SVG Fills** and
+  **Show Order Numbers** live in this card, while the toolbar **Order #**
+  button remains a quick toggle for order numbers.
+- **Reset Settings** restores converter settings to defaults.
+
+### Overcut & Leads panel
 
 ![Overcut and lead controls](screenshots/2d-overcut.png)
+
+- **Default lead-in** and **Default lead-out** select **None**, **On line**
+  (closed paths only) or **Extend**, with lengths in millimetres.
+- The preview shows violet lead-in and teal lead-out overlays, and filled SVG
+  objects are shaded translucently using their SVG fill colours and opacity.
+- Per-path overrides are edited in the **Path Details** card.
+
+### Path Details panel
+
+![Path Details card](screenshots/2d-path-details.png)
+
+- Clicking an order number in the preview or a path row in **Cut Order**
+  selects a path and scrolls the sidebar to this card for 2D handle clicks.
+- **Cutting direction** (`Auto`, `Normal`, `Reversed`) overrides the path
+  winding or open-path start endpoint. The selected path is highlighted in the
+  preview.
+- Closed paths show an **Entry position** slider with **Auto** reset; the
+  entry point can also be dragged directly along the contour using its numbered
+  2D handle.
+- Per-path lead-in/lead-out type and length overrides override the global
+  defaults; the summary line shows the effective lead values. Per-path
+  direction and lead overrides are stored in exported SVG project metadata.
+
+### Cut Order panel
+
+![Cut order panel](screenshots/2d-cut-order.png)
+
+- The list shows each path in execution order with its number, label,
+  lead-out tag when active, and move earlier/later buttons for manual
+  reordering.
+- The summary shows current rapid travel and reminds you to run **Optimize
+  Order**.
+- Order-number handles in the 2D preview use the same cut-order numbering;
+  violet/teal arrows show effective start/exit directions.
+
+### Optimize Cut Order dialog
+
+![Optimize Cut Order dialog](screenshots/2d-optimize-order.png)
+
+- **Minimize travel distance** shortens rapid moves between paths.
+- **Cut inner contours first** orders nested contours from innermost to
+  outermost before their containing contours.
+- **Keep SVG groups together** keeps paths from the same nested SVG `<g>` group
+  adjacent in the cut order (the outer SVG root wrapper is ignored).
+- **Cut material border last** places the material border after artwork paths
+  when **Cut Border** is enabled.
+- **Minimize swivel arcs** adds blade rotation cost between the previous cut
+  exit and candidate entry, including effective lead-in/lead-out geometry and
+  continuous entry samples along edges/curves on closed paths.
+- **Optimize cut start positions** allows closed contours to start at any
+  segment/corner or curve anchor; when disabled the original first segment is
+  kept.
+- **Optimize cut direction** allows open paths to be cut from either endpoint
+  unless a per-path direction override restricts them.
+- **Apply** reorders paths and entry points and stores the options in local
+  settings and exported SVG project metadata. **Cancel**, the close button,
+  clicking the backdrop or `Escape` discards changes.
+
+### Initial Alignment panel
+
+![Initial Alignment card](screenshots/2d-initial-alignment.png)
+
+- **Alignment Line** enables the horizontal (+X) alignment cut below the
+  material; **Start X**, **Below material** and **Line length** configure it.
+- The line is drawn green below the sheet and appears in the G-code header and
+  3D simulator.
+- Disabling it skips both the alignment cut and the initial +X swivel arc at
+  the first path.
+
+### G-code Output area
+
+![Resized G-code Output area](screenshots/gcode-output-resize.png)
+
+- **Copy** and **Save .tap** actions sit in the output toolbar.
+- Drag the divider bar between the preview and output area to resize it; the
+  divider is also keyboard accessible (arrow keys, `Shift` for larger steps,
+  `Home`/`End`, double-click resets). The height is clamped to keep the preview
+  usable and remembered between launches in the renderer UI preferences.
 
 ---
 
@@ -691,7 +847,20 @@ Open the **3D Cut Simulator** tab (`Ctrl+2`).
 
 ![3D Cut Simulator overview](screenshots/3d-overview.png)
 
+The overview shows the material sheet, configured pivot path, swivel arcs,
+rapid moves, final blade-tip trail, HUD, colour legend and playback controls.
+
 ![Follow Knife swivel arc](screenshots/3d-follow-knife.png)
+
+**Follow Knife** zooms in on the cutter while playback continues; corner
+swivel arcs play back in slow motion so blade rotation around the corner is
+easy to inspect.
+
+![3D rotation-depth warning](screenshots/3d-depth-warning.png)
+
+When **Rotation Depth** or **Cut Depth** is at or above **Material Thickness**,
+an orange warning banner explains that the blade cannot swivel or cut in the
+air; lifted swivel arcs are simulated with a frozen heading.
 
 ### Colour legend
 
@@ -709,7 +878,8 @@ Open the **3D Cut Simulator** tab (`Ctrl+2`).
 | Orange ring and vertical line | Pivot centre position on the material plane |
 | Yellow ring | Blade-tip XY projection on the material plane |
 
-The toolpath ribbons are intentionally thin and remain visible when Follow
+The toolpath ribbons use the configured **3D Line Width** when positive (or an
+automatic thin width when set to `0`), so they remain visible when Follow
 Knife zooms in. The vertical orange guide line drops from the cutter swivel
 hub to the material plane; it is hidden behind the cutter nozzle so it does not
 show through the tool body, but remains visible below it.
@@ -730,7 +900,9 @@ show through the tool body, but remains visible below it.
 - **Reset View**: resets the camera and stops following.
 - **Play / Pause**: button or `Space` when the 3D view is active.
 - **Restart**: jump back to the start.
-- **Timeline**: drag or set the scrub slider.
+- **Timeline**: drag or set the scrub slider; the mouse wheel scrubs the
+  position (`Shift`+wheel uses finer steps), and the selected position is
+  reflected in the time display and HUD.
 - **Speed**: 0.25×, 0.5×, 1×, 2×, 5×, 10× (from the speed selector).
 - HUD: state name, pivot X/Y/Z, blade tip X/Y/Z and blade heading.
 - The timeline displays current time and total simulated duration.
@@ -799,6 +971,10 @@ rotation is shown in mid-air.
 
 - SVG documents containing paths, compound paths, curves, lines, arcs and
   basic shapes imported by Paper.js.
+- Nested SVG `<g>` groups are tracked so **Keep SVG groups together** can keep
+  paths from the same group adjacent in the cut order.
+- Filled objects retain their fill colour, opacity and fill rule for the
+  translucent 2D fill preview; compound paths with holes are shaded correctly.
 - Root dimensions in `mm`, `cm`, `in`, `pt`, `pc` and `px`.
 - `viewBox` and `preserveAspectRatio` handling.
 
@@ -849,9 +1025,11 @@ useful for inspecting or importing the toolpath into another application.
 The exported SVG also contains a standard XML `<metadata id="dragknife-project">`
 element with a JSON project payload:
 
-- all current converter/machine/quality settings,
+- all current converter/machine/quality settings, including optimizer options,
+  2D/3D line widths, lead-in/lead-out defaults and alignment settings,
 - the current cut order and order label,
 - per-path lead-in/lead-out type and length overrides,
+- per-path cutting-direction overrides and manual entry-point offsets,
 - the original source artwork text, so the file remains editable on reload,
 - content hashes of the SVG payload and embedded source artwork.
 
@@ -886,9 +1064,15 @@ available when you want to choose a different location.
 | `Ctrl+2` | Switch to 3D Cut Simulator view |
 | `Space` | Play/pause the 3D simulator when the 3D view is active |
 | `Ctrl+0` | Fit drawing to window in the 2D view |
-| `Ctrl+R` | Reset settings to defaults |
+| `Ctrl+R` | Reset settings to defaults in the installed build; reload the window in development |
+| `Ctrl+Alt+R` | Reset settings to defaults (development build only) |
+| `Ctrl+Shift+I` | Toggle DevTools (development build only) |
 
-Space is ignored while typing in an input field.
+Space is ignored while typing in an input field. In development, `Ctrl+R`
+reloads the renderer (useful after script changes) and `Ctrl+Alt+R` resets
+settings. The 3D timeline slider also accepts mouse-wheel scrubbing and
+`Shift`+wheel for fine steps. The G-code Output divider accepts arrow keys
+(`Shift` for larger steps), `Home`/`End` and double-click reset when focused.
 
 ---
 
@@ -936,15 +1120,22 @@ orbit radius, increasing the path length and time.
 
 ### Where are settings and profiles stored?
 
-Renderer settings and custom profiles are stored in the Electron application's
-browser local storage under the application's user-data directory. The Windows
-installer uses the standard Electron user-data location. Built-in profiles are
-always restored from code.
+Renderer settings are stored in the Electron application's browser local
+storage under the `drag-knife-calculator.settings.v1` key, custom knife
+profiles under `drag-knife-calculator.profiles.v1`, and the G-code Output
+divider height under `drag-knife-calculator.ui.v1`. The last folder used by
+Open/Export/Save dialogs is stored separately in `dialog-state.json` in the
+application user-data directory. The Windows installer uses the standard
+Electron user-data location. Built-in profiles are always restored from code.
+Exported SVG project metadata stores its own copy of project settings and
+per-path overrides for round-trip loading.
 
 ### How do I restore the default settings?
 
-Click **Reset Settings** in the sidebar or press `Ctrl+R`. Built-in profiles
-can also be reverted individually.
+Click **Reset Settings** in the sidebar. In the installed build `Ctrl+R` also
+resets settings; in development, use `Ctrl+Alt+R` (since `Ctrl+R` reloads the
+window). Built-in profiles can also be reverted individually. The G-code Output
+divider can be reset by double-clicking it.
 
 ### Rebuilding fails because files are in use
 
@@ -991,6 +1182,7 @@ C:\dev\projects\drag-knife-calculator\
 │   ├── lib/
 │   │   ├── runtime-info.js   Shared package/vendor runtime metadata reader
 │   │   └── print-pdf.js      Electron helper for documentation PDF printing
+│   ├── capture-docs-screenshot.js Captures all docs screenshots from the app
 │   ├── generate-sbom.js      CycloneDX SBOM generator
 │   ├── generate-license-info.js License report generator
 │   ├── generate-documentation.js Documentation PDF generator
@@ -1034,8 +1226,12 @@ C:\dev\projects\drag-knife-calculator\
 - **`scripts/generate-sbom.js`** — generates `docs/sbom.cdx.json` from the lockfile
   and vendored runtime libraries.
 - **`scripts/generate-license-info.js`** — generates `docs/LICENSE_INFORMATION.md`.
-- **`scripts/generate-documentation.js`** — renders `docs/DOCUMENTATION.pdf` via
+- **`scripts/generate-documentation.js`** - renders `docs/DOCUMENTATION.pdf` via
   pandoc and Electron when available.
+- **`scripts/capture-docs-screenshot.js`** - opens the renderer in an offscreen
+  Electron window and captures every screenshot used by this manual and the
+  README (including the optimize dialog, Path Details, all sidebar panels, 3D
+  simulator views and warning state).
 
 ---
 
@@ -1068,7 +1264,8 @@ Security hardening:
 1. `normalizeSvgForImport` prepares the SVG.
 2. Paper.js imports the document; raw paths are collected.
 3. The material bounds are found and artwork is normalized/scaled.
-4. SVG fill colours, opacity, fill rules and compound-path grouping are
+4. SVG fill colours, opacity, fill rules, compound-path grouping and nested
+   SVG group IDs (for the **Keep SVG groups together** optimizer option) are
    preserved during import and normalized together with the geometry.
 5. Path metadata and entry-point candidates are built for each contour:
    closed paths offer segment anchors as candidate starts when start-position
@@ -1094,6 +1291,10 @@ Security hardening:
 10. Reference polylines at 0.75 mm sampling expose the original artwork to the
     3D view; the final cut contours (including lead-in and lead-out tails) are
     also exposed so the simulator's contour solver follows the actual cut lines.
+11. SVG export re-emits the compensated toolpath and embeds the current
+    settings, cut order, per-path direction/lead overrides, manual entry offsets
+    and original source artwork in `<metadata id="dragknife-project">`, with
+    content hashes validated on reload.
 
 ### Simulator overview
 
@@ -1129,10 +1330,19 @@ only by the `SWIVEL_SLOWDOWN` display factor.
 ### Testing checklist for changes
 
 - `node --check` for every renderer script.
+- Run `npm run capture:docs-screenshot` and confirm all documentation screenshots
+  regenerate without errors.
 - Load `samples\rectangle.svg` and confirm the 2D path and 3D view appear
   without console errors.
 - Run `npm run check` and `npm run release -- --skip-build` to verify generated
   SBOM, license report and documentation metadata.
+- Verify per-path cutting direction (`Auto`/`Normal`/`Reversed`), manual entry
+  sliding, lead-in/lead-out overrides and the **Optimize Order** dialog options
+  including SVG groups and material border last; confirm options persist in
+  exported project metadata and local settings.
+- Verify the G-code Output divider drag, keyboard resize, double-click reset and
+  height persistence across reloads.
+- Verify **Open SVG** / **Export SVG** dialogs remember the last folder.
 - Test default **Standard** profile and a large custom offset such as 7 mm.
 - Verify the blade tip follows the green contour around curves and corners,
   stays pinned during Z retracts and corner arcs, and does not jump to adjacent
@@ -1193,10 +1403,6 @@ fixes to the drag-knife physics and 3D simulator.
   reorganized under `src/`, `samples/`, `docs/` and `scripts/`; release
   preparation script with generated CycloneDX SBOM, license report and optional
   documentation PDF; single icon source at `src/assets/icons/icon.ico`.
-- **1.5.2** - Added a metadata-aware **Save** action that overwrites the current
-  exported or restored project SVG without another location prompt.
-- **1.5.3** - Added captures of the running Windows application showing the
-  metadata-aware **Save** action, including after the first SVG export.
 - **1.5.1** - Security hardening and dependency update: Electron 45.8.3 and
   electron-builder 26.18.1 with transitive overrides (zero npm audit
   vulnerabilities); trusted-sender validation and payload sanitization for IPC;
@@ -1205,6 +1411,10 @@ fixes to the drag-knife physics and 3D simulator.
   patches and adopted stylesheet for order labels); Electron fuses for
   ASAR-only loading and embedded ASAR integrity validation; dev-only
   DevTools/reload menu; updated documentation and SBOM/license metadata.
+- **1.5.2** - Added a metadata-aware **Save** action that overwrites the current
+  exported or restored project SVG without another location prompt.
+- **1.5.3** - Added captures of the running Windows application showing the
+  metadata-aware **Save** action, including after the first SVG export.
 
 ---
 
