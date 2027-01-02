@@ -214,6 +214,55 @@
           </div>
         </section>
 
+        <section class="card align-card">
+          <div class="card-head">
+            <h2>Initial Alignment</h2>
+            <span id="alignBadge" class="badge active">On</span>
+          </div>
+
+          <label class="toggle-row" for="initial_align_enabled">
+            <span class="toggle-copy"><strong>Alignment Line</strong><button type="button" class="info-tip" aria-label="Cut a short horizontal +X alignment line below the material to align the trailing blade before the first path. Shown in green in 2D. Disable to skip the line and start the first path directly (align the blade manually or accept its initial swivel).">i</button></span>
+            <input id="initial_align_enabled" data-setting="initial_align_enabled" type="checkbox">
+            <span class="switch"></span>
+          </label>
+
+          <div class="field">
+            <div class="field-label"><label for="initial_align_x">Start X</label><button type="button" class="info-tip" aria-label="X position where the alignment line starts, measured from the material's left edge. The line runs horizontally in the +X direction.">i</button></div>
+            <div class="input-wrap"><input id="initial_align_x" data-setting="initial_align_x" type="number" step="0.1"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <div class="field-label"><label for="initial_align_below">Below material</label><button type="button" class="info-tip" aria-label="Distance below the material's bottom edge where the alignment line is cut.">i</button></div>
+            <div class="input-wrap"><input id="initial_align_below" data-setting="initial_align_below" type="number" step="0.1" min="0"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <div class="field-label"><label for="initial_align_length">Line length</label><button type="button" class="info-tip" aria-label="Length of the initial alignment cut along +X, in millimetres.">i</button></div>
+            <div class="input-wrap"><input id="initial_align_length" data-setting="initial_align_length" type="number" step="0.1" min="0"><span>mm</span></div>
+          </div>
+        </section>
+
+        <section class="card order-card">
+          <div class="card-head">
+            <h2>Cut Order <button type="button" class="info-tip" aria-label="Cut order and entry-point selection. Preset buttons reorder paths and entry points automatically; the order list matches the actual G-code cut order.">i</button></h2>
+            <span id="orderBadge" class="badge">Auto</span>
+          </div>
+
+          <label class="toggle-row" for="reduce_swivel">
+            <span class="toggle-copy"><strong>Reduce Swivel Arcs</strong><button type="button" class="info-tip" aria-label="Choose entry points and path directions between cuts to align the blade heading and reduce swivel arcs, trading some rapid travel for fewer rotations.">i</button></span>
+            <input id="reduce_swivel" data-setting="reduce_swivel" type="checkbox">
+            <span class="switch"></span>
+          </label>
+
+          <div class="order-presets">
+            <button id="btnOrderInnerFirst" class="btn btn-small" title="Cut nested inner contours before the contours that contain them">Inner First</button>
+            <button id="btnOrderOptimize" class="btn btn-small" title="Reorder paths and entry points to minimize rapid travel distance">Optimize Distance</button>
+            <button id="btnOrderInnerOptimize" class="btn btn-small" title="Keep inner contours first while minimizing rapid travel distance">Inner + Optimize</button>
+            <button id="btnOrderReset" class="btn btn-small btn-ghost" title="Restore the default cut order">Default Order</button>
+          </div>
+
+          <div id="orderList" class="order-list" role="list" aria-label="Cut order paths"></div>
+          <p id="orderSummary" class="order-summary">Load an SVG to set the cut order.</p>
+        </section>
+
         <section class="card path-details-card">
           <div class="card-head">
             <h2>Path Details</h2>
@@ -273,55 +322,6 @@
             </div>
             <p id="selectedPathHint" class="selected-path-hint"></p>
           </div>
-        </section>
-
-        <section class="card align-card">
-          <div class="card-head">
-            <h2>Initial Alignment</h2>
-            <span id="alignBadge" class="badge active">On</span>
-          </div>
-
-          <label class="toggle-row" for="initial_align_enabled">
-            <span class="toggle-copy"><strong>Alignment Line</strong><button type="button" class="info-tip" aria-label="Cut a short horizontal +X alignment line below the material to align the trailing blade before the first path. Shown in green in 2D. Disable to skip the line and start the first path directly (align the blade manually or accept its initial swivel).">i</button></span>
-            <input id="initial_align_enabled" data-setting="initial_align_enabled" type="checkbox">
-            <span class="switch"></span>
-          </label>
-
-          <div class="field">
-            <div class="field-label"><label for="initial_align_x">Start X</label><button type="button" class="info-tip" aria-label="X position where the alignment line starts, measured from the material's left edge. The line runs horizontally in the +X direction.">i</button></div>
-            <div class="input-wrap"><input id="initial_align_x" data-setting="initial_align_x" type="number" step="0.1"><span>mm</span></div>
-          </div>
-          <div class="field">
-            <div class="field-label"><label for="initial_align_below">Below material</label><button type="button" class="info-tip" aria-label="Distance below the material's bottom edge where the alignment line is cut.">i</button></div>
-            <div class="input-wrap"><input id="initial_align_below" data-setting="initial_align_below" type="number" step="0.1" min="0"><span>mm</span></div>
-          </div>
-          <div class="field">
-            <div class="field-label"><label for="initial_align_length">Line length</label><button type="button" class="info-tip" aria-label="Length of the initial alignment cut along +X, in millimetres.">i</button></div>
-            <div class="input-wrap"><input id="initial_align_length" data-setting="initial_align_length" type="number" step="0.1" min="0"><span>mm</span></div>
-          </div>
-        </section>
-
-        <section class="card order-card">
-          <div class="card-head">
-            <h2>Cut Order <button type="button" class="info-tip" aria-label="Cut order and entry-point selection. Preset buttons reorder paths and entry points automatically; the order list matches the actual G-code cut order.">i</button></h2>
-            <span id="orderBadge" class="badge">Auto</span>
-          </div>
-
-          <label class="toggle-row" for="reduce_swivel">
-            <span class="toggle-copy"><strong>Reduce Swivel Arcs</strong><button type="button" class="info-tip" aria-label="Choose entry points and path directions between cuts to align the blade heading and reduce swivel arcs, trading some rapid travel for fewer rotations.">i</button></span>
-            <input id="reduce_swivel" data-setting="reduce_swivel" type="checkbox">
-            <span class="switch"></span>
-          </label>
-
-          <div class="order-presets">
-            <button id="btnOrderInnerFirst" class="btn btn-small" title="Cut nested inner contours before the contours that contain them">Inner First</button>
-            <button id="btnOrderOptimize" class="btn btn-small" title="Reorder paths and entry points to minimize rapid travel distance">Optimize Distance</button>
-            <button id="btnOrderInnerOptimize" class="btn btn-small" title="Keep inner contours first while minimizing rapid travel distance">Inner + Optimize</button>
-            <button id="btnOrderReset" class="btn btn-small btn-ghost" title="Restore the default cut order">Default Order</button>
-          </div>
-
-          <div id="orderList" class="order-list" role="list" aria-label="Cut order paths"></div>
-          <p id="orderSummary" class="order-summary">Load an SVG to set the cut order.</p>
         </section>
 
         <section class="card stats-card">
