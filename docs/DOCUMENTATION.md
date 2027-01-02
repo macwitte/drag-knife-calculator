@@ -459,9 +459,10 @@ Shows:
 - Number of G-code lines.
 - Estimated toolpath length.
 - Estimated cut time.
-- G-code output text area with **Copy** and **Save .tap** actions. The
-  **Height** slider in its toolbar resizes the divider above the output area;
-  the chosen height is remembered between launches.
+- G-code output text area with **Copy** and **Save .tap** actions. Drag the
+  divider between the preview and the output area to resize it (arrow keys work
+  when focused; double-click resets to the default height). The chosen height is
+  remembered between launches.
 
 ### View tabs
 

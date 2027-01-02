@@ -83,7 +83,7 @@
       'btnOpen', 'btnOpenEmpty', 'btnExportSvg', 'btnSaveSvg', 'btnSaveGcode', 'btnCopy',
       'btnCopySmall', 'btnSaveSmall', 'btnReset', 'btnFit', 'btnZoomIn', 'btnZoomOut',
       'dropZone', 'dropZoneLabel', 'dropOverlay', 'emptyState', 'canvasArea', 'canvas',
-      'contentArea', 'gcodePaneHeight', 'gcodePaneHeightValue',
+      'contentArea', 'gcodeResizer',
       'gcodeText', 'toast', 'fileBadge', 'materialDims', 'statPaths', 'statLines',
       'statLength', 'statTime',
       'knifeProfile', 'profileStatus', 'profileSummary', 'btnSaveProfile',
@@ -261,12 +261,12 @@
     gcodePaneHeight = applied
     const sheet = getLayoutStyleSheet()
     if (sheet) sheet.replaceSync(':root{--gcode-pane-height:' + applied + 'px}')
-    if (els.gcodePaneHeight) {
-      els.gcodePaneHeight.min = String(GCODE_PANE_MIN_HEIGHT)
-      els.gcodePaneHeight.max = String(max)
-      els.gcodePaneHeight.value = String(applied)
+    if (els.gcodeResizer) {
+      els.gcodeResizer.setAttribute('aria-valuemin', String(GCODE_PANE_MIN_HEIGHT))
+      els.gcodeResizer.setAttribute('aria-valuemax', String(max))
+      els.gcodeResizer.setAttribute('aria-valuenow', String(applied))
+      els.gcodeResizer.setAttribute('aria-valuetext', applied + ' pixels')
     }
-    if (els.gcodePaneHeightValue) els.gcodePaneHeightValue.textContent = applied + ' px'
     if (persist) saveUiPreferences()
   }
 
@@ -1227,6 +1227,85 @@
     })
   }
 
+  function bindGcodeResizer () {
+    const resizer = els.gcodeResizer
+    if (!resizer) return
+    let drag = null
+
+    function finishDrag (e, persist) {
+      if (!drag) return
+      if (e && e.pointerId !== undefined && resizer.releasePointerCapture) {
+        try {
+          resizer.releasePointerCapture(e.pointerId)
+        } catch (err) {
+          // Ignore capture release failures.
+        }
+      }
+      resizer.classList.remove('dragging')
+      document.body.classList.remove('gcode-resizing')
+      drag = null
+      if (persist) applyGcodePaneHeight(gcodePaneHeightTarget, true)
+    }
+
+    resizer.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return
+      e.preventDefault()
+      resizer.focus()
+      drag = {
+        pointerId: e.pointerId,
+        startY: e.clientY,
+        startHeight: gcodePaneHeight,
+        lastHeight: gcodePaneHeight
+      }
+      try {
+        resizer.setPointerCapture(e.pointerId)
+      } catch (err) {
+        // Ignore capture failures; pointer events still bubble to the window.
+      }
+      resizer.classList.add('dragging')
+      document.body.classList.add('gcode-resizing')
+    })
+
+    resizer.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.pointerId) return
+      const next = drag.startHeight + (drag.startY - e.clientY)
+      if (next === drag.lastHeight) return
+      drag.lastHeight = next
+      applyGcodePaneHeight(next, false)
+    })
+
+    function stopDrag (e, persist) {
+      if (!drag || (e && e.pointerId !== undefined && e.pointerId !== drag.pointerId)) return
+      finishDrag(e, persist)
+    }
+    resizer.addEventListener('pointerup', function (e) { stopDrag(e, true) })
+    resizer.addEventListener('pointercancel', function (e) { stopDrag(e, true) })
+    resizer.addEventListener('lostpointercapture', function (e) { stopDrag(e, true) })
+
+    resizer.addEventListener('keydown', function (e) {
+      if (e.key === 'Home') {
+        e.preventDefault()
+        applyGcodePaneHeight(GCODE_PANE_MIN_HEIGHT, true)
+        return
+      }
+      if (e.key === 'End') {
+        e.preventDefault()
+        applyGcodePaneHeight(gcodePaneMaxHeight(), true)
+        return
+      }
+      let delta = 0
+      if (e.key === 'ArrowUp') delta = e.shiftKey ? 40 : 16
+      else if (e.key === 'ArrowDown') delta = e.shiftKey ? -40 : -16
+      else return
+      e.preventDefault()
+      applyGcodePaneHeight(gcodePaneHeight + delta, true)
+    })
+
+    resizer.addEventListener('dblclick', function () {
+      applyGcodePaneHeight(GCODE_PANE_DEFAULT_HEIGHT, true)
+    })
+  }
+
   function bindControls () {
     els.btnOpen.addEventListener('click', openSvgViaDialog)
     els.btnOpenEmpty.addEventListener('click', openSvgViaDialog)
@@ -1237,12 +1316,7 @@
     els.btnSaveSvg.addEventListener('click', function () { saveSvg(true) })
     els.btnCopy.addEventListener('click', copyGcode)
     els.btnCopySmall.addEventListener('click', copyGcode)
-    els.gcodePaneHeight.addEventListener('input', function () {
-      applyGcodePaneHeight(els.gcodePaneHeight.value, false)
-    })
-    els.gcodePaneHeight.addEventListener('change', function () {
-      applyGcodePaneHeight(els.gcodePaneHeight.value, true)
-    })
+    bindGcodeResizer()
     window.addEventListener('resize', function () {
       applyGcodePaneHeight()
     })

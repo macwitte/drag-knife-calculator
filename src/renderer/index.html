@@ -424,6 +424,8 @@
           </div>
         </div>
 
+        <div id="gcodeResizer" class="gcode-resizer" role="separator" aria-orientation="horizontal" aria-label="Resize G-code Output" aria-valuemin="100" aria-valuemax="560" aria-valuenow="236" tabindex="0" title="Drag to resize G-code Output · Double-click to reset"></div>
+
         <div class="gcode-pane">
           <div class="pane-toolbar">
             <div class="pane-title">
@@ -431,11 +433,6 @@
               <span id="gcodeHint" class="muted">Mach3 · absolute mm</span>
             </div>
             <div class="toolbar-actions">
-              <label class="gcode-height-control" for="gcodePaneHeight" title="Drag to resize the G-code Output area">
-                <span>Height</span>
-                <input id="gcodePaneHeight" type="range" min="100" max="560" step="1" value="236" aria-label="G-code Output area height">
-                <output id="gcodePaneHeightValue" for="gcodePaneHeight">236 px</output>
-              </label>
               <button id="btnCopySmall" class="btn btn-small">Copy</button>
               <button id="btnSaveSmall" class="btn btn-small">Save .tap</button>
             </div>

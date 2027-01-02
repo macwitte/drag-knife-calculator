@@ -421,11 +421,42 @@ button, input, textarea { font-family: inherit; }
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) var(--gcode-pane-height, 236px);
+  grid-template-rows: minmax(0, 1fr) 7px var(--gcode-pane-height, 236px);
 }
 
 .canvas-pane { min-height: 0; display: flex; flex-direction: column; background: #0a1120; }
-.gcode-pane { min-height: 0; display: flex; flex-direction: column; background: #0b1424; border-top: 1px solid var(--border); }
+.gcode-pane { min-height: 0; display: flex; flex-direction: column; background: #0b1424; }
+.gcode-resizer {
+  position: relative;
+  cursor: row-resize;
+  background: #0e192b;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid #1b2a41;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+.gcode-resizer::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42px;
+  height: 3px;
+  border-radius: 999px;
+  background: #3b5474;
+  transform: translate(-50%, -50%);
+  transition: background 0.15s, width 0.15s;
+}
+.gcode-resizer:hover::before,
+.gcode-resizer:focus-visible::before,
+.gcode-resizer.dragging::before {
+  width: 56px;
+  background: var(--accent);
+}
+.gcode-resizer:focus-visible { box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55); }
+body.gcode-resizing,
+body.gcode-resizing * { cursor: row-resize !important; user-select: none !important; }
 
 .pane-toolbar {
   flex: 0 0 40px;
@@ -528,34 +559,6 @@ button, input, textarea { font-family: inherit; }
 .pane-title { display: flex; align-items: baseline; gap: 10px; }
 .pane-title h2 { margin: 0; font-size: 12px; font-weight: 650; color: #cbd8e8; }
 .muted { color: var(--faint); font-size: 11px; }
-
-.gcode-height-control {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-right: 4px;
-  padding-right: 10px;
-  border-right: 1px solid #1f3149;
-  font-size: 11px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.gcode-height-control > span { white-space: nowrap; }
-#gcodePaneHeight {
-  width: 104px;
-  height: 4px;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-#gcodePaneHeightValue {
-  min-width: 42px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  color: #b9d4ea;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
 
 #gcodeText {
   flex: 1;
@@ -671,7 +674,7 @@ button, input, textarea { font-family: inherit; }
 .calib-row .btn { flex: 0 0 auto; }
 
 /* --- View tabs & panels ----------------------------------------------- */
-.content { grid-template-rows: minmax(0, 1fr) var(--gcode-pane-height, 236px); }
+.content { grid-template-rows: minmax(0, 1fr) 7px var(--gcode-pane-height, 236px); }
 .view-pane {
   min-height: 0;
   min-width: 0;
