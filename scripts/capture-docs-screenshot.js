@@ -79,8 +79,10 @@ async function captureRestoredProject () {
     await openSvg(win, restoredProjectPath)
     await waitForUi(win, (state) => state.saveVisible && state.gcodeEnabled && state.copyEnabled)
     await capturePage(win, path.join(screenshotsDir, '2d-toolpath.png'))
-  } finally {
+    return win
+  } catch (err) {
     win.destroy()
+    throw err
   }
 }
 
@@ -113,8 +115,12 @@ async function capture () {
     return { canceled: false, filePath: exportedSvgPath }
   })
 
-  await captureRestoredProject()
-  await captureAfterExport()
+  const restoredProjectWindow = await captureRestoredProject()
+  try {
+    await captureAfterExport()
+  } finally {
+    restoredProjectWindow.destroy()
+  }
 }
 
 app.whenReady().then(capture).then(function () {
