@@ -182,6 +182,23 @@
         currentTime = (Number(dom.slider.value) / 1000) * totalDuration
         updateSimulation()
       })
+      dom.slider.addEventListener('wheel', function (e) {
+        e.preventDefault()
+        if (!totalDuration) return
+        const deltaY = e.deltaMode === 1
+          ? e.deltaY * 16
+          : (e.deltaMode === 2 ? e.deltaY * 320 : e.deltaY)
+        if (!Number.isFinite(deltaY) || deltaY === 0) return
+        // One wheel notch (~100 px) moves 1/1000 of the cut. Holding Shift
+        // reduces that by another factor of ten for fine positioning.
+        const units = (deltaY / 100) * (e.shiftKey ? 0.1 : 1)
+        const currentSlider = (currentTime / totalDuration) * 1000
+        const nextSlider = Math.max(0, Math.min(1000, currentSlider + units))
+        playing = false
+        updatePlayButton()
+        currentTime = (nextSlider / 1000) * totalDuration
+        updateSimulation()
+      }, { passive: false })
     }
     if (dom.speed) {
       speed = parseFloat(dom.speed.value) || 1
@@ -1741,7 +1758,10 @@
     if (dom.hudTip) dom.hudTip.textContent = tip.x.toFixed(2) + ' / ' + tip.y.toFixed(2) + ' / ' + tip.z.toFixed(2)
     if (dom.hudHeading) dom.hudHeading.textContent = (((heading * 180 / Math.PI) % 360 + 540) % 360 - 180).toFixed(1) + '°'
 
-    if (dom.slider) dom.slider.value = totalDuration > 0 ? String(Math.round((currentTime / totalDuration) * 1000)) : '0'
+    if (dom.slider) {
+      const sliderValue = totalDuration > 0 ? (currentTime / totalDuration) * 1000 : 0
+      dom.slider.value = String(Math.round(sliderValue * 100) / 100)
+    }
     if (dom.time) dom.time.textContent = formatTime(currentTime) + ' / ' + formatTime(totalDuration)
   }
 

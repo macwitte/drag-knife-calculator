@@ -96,6 +96,7 @@
   let orderLabelStyleSheetChecked = false
   let pathLeadOutOverrides = {} // path id -> { type?: 'none'|'line'|'extend', length?: number }
   let pathLeadInOverrides = {} // path id -> { type?: 'none'|'line'|'extend', length?: number }
+  let pathDirectionOverrides = {} // path id -> true (reversed) / false (forward); absent = automatic
   let pathEntryOffsets = {} // closed path id -> manual entry arc offset in mm
   let currentEntryPaths = {}
   let solverPolylines = []
@@ -398,6 +399,24 @@
     return out
   }
 
+  function sanitizeDirectionOverrides (raw) {
+    const out = {}
+    if (!raw || typeof raw !== 'object') return out
+    Object.keys(raw).forEach(function (id) {
+      if (raw[id] === true || raw[id] === false) out[String(id)] = raw[id]
+    })
+    return out
+  }
+
+  function cloneDirectionOverrides (raw) {
+    return sanitizeDirectionOverrides(raw)
+  }
+
+  function getDirectionOverride (id) {
+    if (!Object.prototype.hasOwnProperty.call(pathDirectionOverrides, id)) return null
+    return pathDirectionOverrides[id]
+  }
+
   function extractProjectMetadata (svgText) {
     if (!svgText || svgText.indexOf(PROJECT_METADATA_ID) < 0) return null
     try {
@@ -602,6 +621,7 @@
     orderInfo = []
     pathLeadOutOverrides = {}
     pathLeadInOverrides = {}
+    pathDirectionOverrides = {}
     pathEntryOffsets = {}
     currentEntryPaths = {}
     solverPolylines = []
@@ -618,6 +638,7 @@
       }
       pathLeadOutOverrides = sanitizeLeadOverrideMap(projectMeta.pathLeadOutOverrides)
       pathLeadInOverrides = sanitizeLeadOverrideMap(projectMeta.pathLeadInOverrides)
+      pathDirectionOverrides = sanitizeDirectionOverrides(projectMeta.pathDirectionOverrides)
       pathEntryOffsets = sanitizeEntryOffsets(projectMeta.pathEntryOffsets)
     }
 
@@ -638,6 +659,7 @@
     orderInfo = []
     pathLeadOutOverrides = {}
     pathLeadInOverrides = {}
+    pathDirectionOverrides = {}
     pathEntryOffsets = {}
     currentEntryPaths = {}
     solverPolylines = []
@@ -1759,6 +1781,13 @@
       rawPaths.push(borderPath)
     }
 
+    // Apply explicit direction overrides. Closed contours are reversed in two
+    // dimensions so every anchor candidate follows the requested winding;
+    // open paths keep their geometry and restrict candidates below.
+    rawPaths.forEach(function (p) {
+      if (p.closed && getDirectionOverride(p.pathId) === true) p.reverse()
+    })
+
     const pathList = rawPaths.filter(function (p) {
       return p.bounds.width > 1e-7 || p.bounds.height > 1e-7
     })
@@ -1840,15 +1869,18 @@
             : Number(rawOverride)
         }
       }
+      const directionOverride = getDirectionOverride(entry.id)
       const tangentPair = finalTangents[idx] || {}
       return {
         id: entry.id,
         index: idx + 1,
-        label: entry.label,
+        label: entry.isBorder ? 'Material border' : ('Path ' + (idx + 1)),
         closed: entry.closed,
         isBorder: entry.isBorder,
         length: entry.length,
         hasArea: entry.hasArea,
+        reversed: entry.closed ? directionOverride === true : !!(chosen && chosen.reverse),
+        directionOverride: directionOverride,
         entryArc: chosen && chosen.arcOffset !== undefined && chosen.arcOffset !== null
           ? chosen.arcOffset
           : null,
@@ -2251,33 +2283,39 @@
       }
     } else if (segs.length) {
       // An open path can be cut from either endpoint (forward or reversed).
+      // An explicit direction override restricts it to that orientation.
+      const directionOverride = getDirectionOverride(entry.id)
       const first = segs[0]
       const last = segs[segs.length - 1]
       const outFirst = getSegmentOutInfo(first).tangent
       const inLast = getSegmentInInfo(last).tangent
       if (outFirst && inLast) {
-        finalizeCandidate({
-          index: 0,
-          reverse: false,
-          point: { x: first.point.x, y: first.point.y },
-          tangent: { x: outFirst.x, y: outFirst.y },
-          exitPoint: { x: last.point.x, y: last.point.y },
-          exitTangent: { x: inLast.x, y: inLast.y },
-          startPivot: { x: first.point.x + outFirst.x * offset, y: first.point.y + outFirst.y * offset },
-          exitPivot: { x: last.point.x + inLast.x * offset, y: last.point.y + inLast.y * offset }
-        }, 0)
-        const revStartTan = { x: -inLast.x, y: -inLast.y }
-        const revExitTan = { x: -outFirst.x, y: -outFirst.y }
-        finalizeCandidate({
-          index: segs.length - 1,
-          reverse: true,
-          point: { x: last.point.x, y: last.point.y },
-          tangent: revStartTan,
-          exitPoint: { x: first.point.x, y: first.point.y },
-          exitTangent: revExitTan,
-          startPivot: { x: last.point.x + revStartTan.x * offset, y: last.point.y + revStartTan.y * offset },
-          exitPivot: { x: first.point.x + revExitTan.x * offset, y: first.point.y + revExitTan.y * offset }
-        }, 0)
+        if (directionOverride !== true) {
+          finalizeCandidate({
+            index: 0,
+            reverse: false,
+            point: { x: first.point.x, y: first.point.y },
+            tangent: { x: outFirst.x, y: outFirst.y },
+            exitPoint: { x: last.point.x, y: last.point.y },
+            exitTangent: { x: inLast.x, y: inLast.y },
+            startPivot: { x: first.point.x + outFirst.x * offset, y: first.point.y + outFirst.y * offset },
+            exitPivot: { x: last.point.x + inLast.x * offset, y: last.point.y + inLast.y * offset }
+          }, 0)
+        }
+        if (directionOverride !== false) {
+          const revStartTan = { x: -inLast.x, y: -inLast.y }
+          const revExitTan = { x: -outFirst.x, y: -outFirst.y }
+          finalizeCandidate({
+            index: segs.length - 1,
+            reverse: true,
+            point: { x: last.point.x, y: last.point.y },
+            tangent: revStartTan,
+            exitPoint: { x: first.point.x, y: first.point.y },
+            exitTangent: revExitTan,
+            startPivot: { x: last.point.x + revStartTan.x * offset, y: last.point.y + revStartTan.y * offset },
+            exitPivot: { x: first.point.x + revExitTan.x * offset, y: first.point.y + revExitTan.y * offset }
+          }, 0)
+        }
       }
     }
 
@@ -2638,6 +2676,7 @@
       selections.push({
         point: chosen.point,
         tangent: chosen.tangent,
+        reverse: !!chosen.reverse,
         arcOffset: chosen.arcOffset !== undefined ? chosen.arcOffset : null,
         exitTangent: candidateCursorTangent(chosen) || chosen.exitTangent,
         startPivot: { x: chosen.leadStartPivot ? chosen.leadStartPivot.x : chosen.startPivot.x,
@@ -3308,6 +3347,10 @@
         length: item.length,
         hasArea: !!item.hasArea,
         entryArc: item.entryArc === null || item.entryArc === undefined ? null : Number(item.entryArc),
+        reversed: !!item.reversed,
+        directionOverride: item.directionOverride === undefined
+          ? null
+          : (item.directionOverride === null ? null : !!item.directionOverride),
         entryOffsetOverride: item.entryOffsetOverride === null || item.entryOffsetOverride === undefined
           ? null
           : Number(item.entryOffsetOverride),
@@ -3400,6 +3443,7 @@
       orderLabel: orderLabel,
       pathLeadOutOverrides: cloneLeadOverrideMap(pathLeadOutOverrides),
       pathLeadInOverrides: cloneLeadOverrideMap(pathLeadInOverrides),
+      pathDirectionOverrides: cloneDirectionOverrides(pathDirectionOverrides),
       pathEntryOffsets: cloneEntryOffsets(pathEntryOffsets),
       sourceSvg: typeof source.rawSvgText === 'string' ? source.rawSvgText : '',
       sourceSvgHash: hashString(typeof source.rawSvgText === 'string' ? source.rawSvgText : '')
@@ -3470,6 +3514,37 @@
     updateLeadOverrideMap(pathLeadInOverrides, id, updates)
     rebuild()
     return makeState()
+  }
+
+  function setPathDirection (id, reversed) {
+    if (!source || !paperReady) return makeState()
+    const item = orderInfo.find(function (entry) { return entry.id === id })
+    if (!item) return makeState()
+    const previousReversed = item.reversed === true
+    if (reversed === null || reversed === undefined || reversed === '') {
+      delete pathDirectionOverrides[id]
+    } else {
+      pathDirectionOverrides[id] = !!reversed
+    }
+    // Keep a manual entry point at the same physical point when a closed
+    // contour's winding is flipped.
+    if (item.closed && previousReversed !== (pathDirectionOverrides[id] === true) &&
+        Object.prototype.hasOwnProperty.call(pathEntryOffsets, id)) {
+      const total = Number(item.length) || 0
+      if (total > 1e-9) {
+        const value = ((Number(pathEntryOffsets[id]) % total) + total) % total
+        pathEntryOffsets[id] = ((total - value) % total + total) % total
+      }
+    }
+    rebuild()
+    return makeState()
+  }
+
+  function togglePathDirection (id) {
+    if (!source || !paperReady) return makeState()
+    const item = orderInfo.find(function (entry) { return entry.id === id })
+    if (!item) return makeState()
+    return setPathDirection(id, !item.reversed)
   }
 
   function setPathEntryOffset (id, offset) {
@@ -3564,6 +3639,8 @@
     getLeadOverlays: getLeadOverlays,
     setPathLeadOut: setPathLeadOut,
     setPathLeadIn: setPathLeadIn,
+    setPathDirection: setPathDirection,
+    togglePathDirection: togglePathDirection,
     setPathEntryOffset: setPathEntryOffset,
     slideEntryAtScreenPoint: slideEntryAtScreenPoint,
     defaultGcodeFileName: defaultGcodeFileName,

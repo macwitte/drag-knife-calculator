@@ -10,6 +10,47 @@ const RENDERER_URL = pathToFileURL(RENDERER_INDEX_PATH).href
 
 let mainWindow = null
 let pendingFilePath = null
+let lastDirectory = null
+
+function dialogStatePath () {
+  return path.join(app.getPath('userData'), 'dialog-state.json')
+}
+
+function getLastDirectory () {
+  if (lastDirectory === null) {
+    lastDirectory = ''
+    try {
+      const parsed = JSON.parse(fs.readFileSync(dialogStatePath(), 'utf8'))
+      if (parsed && typeof parsed.lastDirectory === 'string' && path.isAbsolute(parsed.lastDirectory)) {
+        lastDirectory = parsed.lastDirectory
+      }
+    } catch (err) {
+      // First launch or unreadable state: fall back to the documents folder.
+    }
+  }
+  if (lastDirectory) {
+    try {
+      if (fs.statSync(lastDirectory).isDirectory()) return lastDirectory
+    } catch (err) {
+      // Remembered folder no longer exists.
+    }
+    lastDirectory = ''
+  }
+  return ''
+}
+
+async function rememberDirectory (filePath) {
+  if (typeof filePath !== 'string' || !path.isAbsolute(filePath)) return
+  const directory = path.dirname(filePath)
+  lastDirectory = directory
+  try {
+    const stateFile = dialogStatePath()
+    await fs.promises.mkdir(path.dirname(stateFile), { recursive: true })
+    await fs.promises.writeFile(stateFile, JSON.stringify({ lastDirectory: directory }, null, 2), 'utf8')
+  } catch (err) {
+    // Persistence is best-effort; the in-memory directory still works.
+  }
+}
 
 function findSvgArgument (argv) {
   for (let i = 1; i < argv.length; i++) {
@@ -57,6 +98,7 @@ function validateSavePayload (payload) {
 
 async function readSvgFile (filePath) {
   const content = await fs.promises.readFile(filePath, 'utf8')
+  await rememberDirectory(filePath)
   return {
     filePath,
     fileName: path.basename(filePath),
@@ -201,7 +243,7 @@ function buildMenu () {
         },
         {
           label: 'Reset Settings to Defaults',
-          accelerator: 'CmdOrCtrl+R',
+          accelerator: app.isPackaged ? 'CmdOrCtrl+R' : 'CmdOrCtrl+Alt+R',
           click: () => sendMenuAction('reset-settings')
         }
       ].concat(app.isPackaged ? [] : [
@@ -209,7 +251,7 @@ function buildMenu () {
         { role: 'toggleDevTools' },
         {
           role: 'reload',
-          accelerator: 'F5'
+          accelerator: 'CmdOrCtrl+R'
         }
       ])
     },
@@ -237,6 +279,7 @@ ipcMain.handle('open-svg-dialog', async (event) => {
   requireTrustedSender(event)
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Open SVG',
+    defaultPath: getLastDirectory() || app.getPath('documents'),
     properties: ['openFile'],
     filters: [
       { name: 'SVG files', extensions: ['svg'] },
@@ -283,7 +326,7 @@ ipcMain.handle('save-svg', async (event, payload) => {
   const defaultName = sanitizeDefaultName(data.defaultName, 'dragknife-preview.svg')
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Export SVG',
-    defaultPath: path.join(app.getPath('documents'), defaultName),
+    defaultPath: path.join(getLastDirectory() || app.getPath('documents'), defaultName),
     buttonLabel: 'Export SVG',
     filters: [
       { name: 'Scalable Vector Graphics', extensions: ['svg'] },
@@ -293,6 +336,7 @@ ipcMain.handle('save-svg', async (event, payload) => {
   if (result.canceled || !result.filePath) return { canceled: true }
   try {
     await fs.promises.writeFile(result.filePath, data.content, 'utf8')
+    await rememberDirectory(result.filePath)
     return { canceled: false, filePath: result.filePath }
   } catch (err) {
     return { canceled: false, error: String(err.message || err) }
@@ -309,6 +353,7 @@ ipcMain.handle('overwrite-svg', async (event, payload) => {
     const target = await fs.promises.stat(payload.filePath)
     if (!target.isFile()) return { canceled: false, error: 'The current SVG path is not a file.' }
     await fs.promises.writeFile(payload.filePath, payload.content, 'utf8')
+    await rememberDirectory(payload.filePath)
     return { canceled: false, filePath: payload.filePath }
   } catch (err) {
     return { canceled: false, error: String(err.message || err) }

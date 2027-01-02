@@ -83,6 +83,7 @@
       'btnToggleOrder', 'overcutBadge', 'overcut_mode', 'overcut_distance',
       'leadin_mode', 'leadin_distance', 'show_fills', 'alignBadge',
       'selectedPathPanel', 'selectedPathName', 'btnClearSelectedPath',
+      'path_direction',
       'entrySlideRow', 'path_entry_offset', 'path_entry_offset_value', 'btnClearEntryOffset',
       'path_leadout_type', 'path_leadout_length',
       'path_leadin_type', 'path_leadin_length', 'selectedPathHint',
@@ -531,9 +532,15 @@
     }
   }
 
-  function selectPath (id) {
+  function scrollToPathDetails () {
+    const section = els.selectedPathPanel && els.selectedPathPanel.closest('section')
+    if (section) section.scrollIntoView({ block: 'nearest' })
+  }
+
+  function selectPath (id, revealDetails) {
     selectedPathId = id || null
     syncSelectedPathUi(latestState)
+    if (revealDetails && selectedPathId) scrollToPathDetails()
   }
 
   function clearSelectedPath () {
@@ -556,6 +563,15 @@
     const settings = (state && state.settings) || converter.getSettings()
     if (els.selectedPathName) els.selectedPathName.textContent = item ? item.label : 'None'
     if (els.btnClearSelectedPath) els.btnClearSelectedPath.disabled = !item
+    if (els.path_direction) {
+      els.path_direction.disabled = !item
+      let directionValue = 'auto'
+      if (item) {
+        if (item.directionOverride === true) directionValue = 'reversed'
+        else if (item.directionOverride === false) directionValue = 'normal'
+      }
+      els.path_direction.value = directionValue
+    }
 
     if (els.path_leadout_type) {
       els.path_leadout_type.disabled = !item
@@ -616,7 +632,7 @@
     }
     if (els.selectedPathHint) {
       if (!item) {
-        els.selectedPathHint.textContent = 'Click an order number or path row to edit its lead-in and lead-out.'
+        els.selectedPathHint.textContent = ''
       } else {
         const parts = []
         if (item.leadInType && item.leadInType !== 'none') {
@@ -628,8 +644,7 @@
             ' · ' + formatLength(item.leadOutLength || 0))
         }
         const eff = parts.length ? parts.join(' · ') : 'None'
-        els.selectedPathHint.textContent = item.label + ' effective: ' + eff +
-          (item.closed ? '' : ' · open paths support None / Extend.')
+        els.selectedPathHint.textContent = item.label + ' effective: ' + eff
       }
     }
   }
@@ -884,9 +899,10 @@
     els.tab3d.setAttribute('aria-selected', String(is3d))
     els.view2d.classList.toggle('hidden', is3d)
     els.view3d.classList.toggle('hidden', !is3d)
-    els.viewInfo.textContent = is3d
+    const viewTip = is3d
       ? 'Drag: orbit · Middle-drag: orbit cutter · Right-drag / Shift: pan · Wheel: zoom to pointer'
       : 'Pan: drag · Zoom: wheel'
+    els.viewInfo.setAttribute('aria-label', viewTip)
 
     if (is3d) {
       if (!sim) {
@@ -1064,6 +1080,15 @@
   // Event binding
   // ---------------------------------------------------------------------
 
+  function bindInfoTips () {
+    document.addEventListener('click', function (e) {
+      const tip = e.target && e.target.closest ? e.target.closest('.info-tip') : null
+      if (!tip) return
+      e.preventDefault()
+      e.stopPropagation()
+    })
+  }
+
   function bindControls () {
     els.btnOpen.addEventListener('click', openSvgViaDialog)
     els.btnOpenEmpty.addEventListener('click', openSvgViaDialog)
@@ -1094,6 +1119,12 @@
     })
 
     els.btnClearSelectedPath.addEventListener('click', clearSelectedPath)
+    els.path_direction.addEventListener('change', function () {
+      if (!selectedPathId) return
+      const value = els.path_direction.value
+      converter.setPathDirection(selectedPathId,
+        value === 'reversed' ? true : (value === 'normal' ? false : null))
+    })
     els.path_leadout_type.addEventListener('change', function () {
       if (!selectedPathId) return
       converter.setPathLeadOut(selectedPathId, { type: els.path_leadout_type.value })
@@ -1136,7 +1167,7 @@
       if (!label) return
       const id = label.dataset.pathId
       if (!id) return
-      selectPath(id)
+      selectPath(id, true)
       const item = latestState && latestState.order
         ? latestState.order.find(function (entry) { return entry.id === id })
         : null
@@ -1276,6 +1307,7 @@
 
   function start () {
     cacheElements()
+    bindInfoTips()
     bindMenuAndIpc()
 
     if (api && api.getAppInfo) {
@@ -1295,7 +1327,9 @@
     converter.init({
       canvas: els.canvas,
       board: els.canvasArea,
-      onOrderLabelClick: selectPath,
+      onOrderLabelClick: function (id) {
+        selectPath(id, true)
+      },
       onChange: function (state) {
         updateUiFromState(state)
       }

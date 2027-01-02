@@ -60,14 +60,14 @@
             <span id="dropZoneLabel">Drop an SVG here or click to browse</span>
           </button>
           <div class="file-meta">
-            <div><span>Material</span><strong id="materialDims">—</strong></div>
-            <div><span>Format</span><strong>mm</strong></div>
+            <div><span class="meta-label">Material <button type="button" class="info-tip" aria-label="Size of the imported artwork's bounding box in millimetres. This defines the material sheet in the preview and G-code.">i</button></span><strong id="materialDims">—</strong></div>
+            <div><span class="meta-label">Format <button type="button" class="info-tip" aria-label="All geometry and G-code coordinates are output in millimetres (mm).">i</button></span><strong>mm</strong></div>
           </div>
         </section>
 
         <section class="card profile-card">
           <div class="card-head">
-            <h2>Knife Profile</h2>
+            <h2>Knife Profile <button type="button" class="info-tip" aria-label="Choose a saved knife profile to apply its offset, blade dimensions and rotation depth. Save stores the current values in the selected custom profile.">i</button></h2>
             <span id="profileStatus" class="badge">Standard</span>
           </div>
           <div class="profile-row">
@@ -83,13 +83,12 @@
           <button id="btnCalibSvg" class="btn btn-small btn-block" title="Load a calibration test pattern (60 mm square, circle, diamond, star)">Load Calibration Pattern</button>
 
           <details class="calib-details" id="calibDetails">
-            <summary>Corner-radius calibration</summary>
-            <p>Cut the calibration pattern with your current knife offset, then measure the rounded corner radius of the 60&nbsp;mm square. Enter that radius to update the knife offset.</p>
+            <summary>Corner-radius calibration <button type="button" class="info-tip" aria-label="Cut the calibration pattern with your current knife offset, then measure the rounded corner radius of the 60 mm square. Enter that radius to update the knife offset. The measured radius equals the pivot-to-tip distance.">i</button></summary>
+            <label class="calib-label" for="calibRadius">Measured corner radius <button type="button" class="info-tip" aria-label="Measured corner radius of the calibration square in millimetres. If the exact value is unknown, start with about 0.5 mm, then re-measure and apply again.">i</button></label>
             <div class="calib-row">
               <div class="input-wrap"><input id="calibRadius" type="number" step="0.01" min="0.01" placeholder="0.35"><span>mm</span></div>
-              <button id="btnApplyCalib" class="btn btn-small btn-primary">Apply</button>
+              <button id="btnApplyCalib" class="btn btn-small btn-primary" title="Update Knife Offset from the measured corner radius">Apply</button>
             </div>
-            <p class="calib-note">Tip: start with a 0.5&nbsp;mm offset if the exact value is unknown. The measured rounding radius equals the pivot-to-tip distance.</p>
           </details>
         </section>
 
@@ -99,42 +98,41 @@
           </div>
 
           <div class="field">
-            <label for="knife_size">Knife Offset</label>
+            <div class="field-label"><label for="knife_size">Knife Offset</label><button type="button" class="info-tip" aria-label="Distance from the swivel pivot to the blade tip. The toolpath is shifted ahead of the tip by this amount to compensate for the trailing blade.">i</button></div>
             <div class="input-wrap"><input id="knife_size" data-setting="knife_size" type="number" step="0.01" min="0.01"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="blade_width">Blade Width</label>
+            <div class="field-label"><label for="blade_width">Blade Width</label><button type="button" class="info-tip" aria-label="Physical blade width. Used to draw the blade in the 3D simulator, stored in knife profiles and written to the G-code header.">i</button></div>
             <div class="input-wrap"><input id="blade_width" data-setting="blade_width" type="number" step="0.05" min="0.1"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="blade_length">Blade Length</label>
+            <div class="field-label"><label for="blade_length">Blade Length</label><button type="button" class="info-tip" aria-label="Physical blade length. Used to draw the blade in the 3D simulator, stored in knife profiles and written to the G-code header.">i</button></div>
             <div class="input-wrap"><input id="blade_length" data-setting="blade_length" type="number" step="0.5" min="1"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="rot_depth">Rotation Depth</label>
+            <div class="field-label"><label for="rot_depth">Rotation Depth</label><button type="button" class="info-tip" aria-label="Z height used while the blade swivels at corners. Keep it below Material Thickness so the blade tip stays in the material.">i</button></div>
             <div class="input-wrap"><input id="rot_depth" data-setting="rot_depth" type="number" step="0.01"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="feed_rate">Feed Rate XY</label>
+            <div class="field-label"><label for="feed_rate">Feed Rate XY</label><button type="button" class="info-tip" aria-label="Cutting feed rate for horizontal moves in the XY plane, in millimetres per minute.">i</button></div>
             <div class="input-wrap"><input id="feed_rate" data-setting="feed_rate" type="number" step="10" min="1"><span>mm/m</span></div>
           </div>
           <div class="field">
-            <label for="feed_rate_z">Feed Rate Z</label>
+            <div class="field-label"><label for="feed_rate_z">Feed Rate Z</label><button type="button" class="info-tip" aria-label="Feed rate for vertical plunge and retract moves, in millimetres per minute.">i</button></div>
             <div class="input-wrap"><input id="feed_rate_z" data-setting="feed_rate_z" type="number" step="10" min="1"><span>mm/m</span></div>
           </div>
           <div class="field">
-            <label for="mov_depth">Move Depth</label>
+            <div class="field-label"><label for="mov_depth">Move Depth</label><button type="button" class="info-tip" aria-label="Safe Z height for rapid travel moves between cuts and at the start and end of the program.">i</button></div>
             <div class="input-wrap"><input id="mov_depth" data-setting="mov_depth" type="number" step="0.1" min="0"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="cut_depth">Cut Depth</label>
+            <div class="field-label"><label for="cut_depth">Cut Depth</label><button type="button" class="info-tip" aria-label="Z height used while cutting. Material top is at Material Thickness and material bottom is at Z = 0, so 0 cuts at the bottom surface.">i</button></div>
             <div class="input-wrap"><input id="cut_depth" data-setting="cut_depth" type="number" step="0.01"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="material_thickness">Material Thickness</label>
+            <div class="field-label"><label for="material_thickness">Material Thickness</label><button type="button" class="info-tip" aria-label="Z height of the material's top surface. The material bottom is Z = 0.">i</button></div>
             <div class="input-wrap"><input id="material_thickness" data-setting="material_thickness" type="number" step="0.1" min="0"><span>mm</span></div>
           </div>
-          <p class="settings-hint">Machine Z: material top = Material Thickness, bottom = 0. Rotation Depth is the Z height used while swivelling at corners; keep it below Material Thickness so the blade stays in the material.</p>
         </section>
 
         <section class="card">
@@ -143,35 +141,45 @@
           </div>
 
           <div class="field">
-            <label for="precision">Precision</label>
+            <div class="field-label"><label for="precision">Precision</label><button type="button" class="info-tip" aria-label="Curve sampling step in millimetres. Smaller values follow curves more accurately and produce more G-code.">i</button></div>
             <div class="input-wrap"><input id="precision" data-setting="precision" type="number" step="0.01" min="0.01"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="curve_quality">Curve Quality</label>
+            <div class="field-label"><label for="curve_quality">Curve Quality</label><button type="button" class="info-tip" aria-label="Tangent-angle tolerance in degrees for merging curve samples into G-code segments. Smaller values follow curved shapes more closely.">i</button></div>
             <div class="input-wrap"><input id="curve_quality" data-setting="curve_quality" type="number" step="0.1" min="0"><span>deg</span></div>
           </div>
           <div class="field">
-            <label for="angle_threshold">Angle Threshold</label>
+            <div class="field-label"><label for="angle_threshold">Angle Threshold</label><button type="button" class="info-tip" aria-label="Minimum turn angle in degrees that triggers a swivel arc at corners and between paths. Smaller values swivel at more corners.">i</button></div>
             <div class="input-wrap"><input id="angle_threshold" data-setting="angle_threshold" type="number" step="0.1" min="0"><span>deg</span></div>
           </div>
 
           <label class="toggle-row" for="mirror">
-            <span><strong>Mirror X</strong><small>Flip artwork horizontally</small></span>
+            <span class="toggle-copy"><strong>Mirror X</strong><button type="button" class="info-tip" aria-label="Flip the artwork horizontally before generating the toolpath.">i</button></span>
             <input id="mirror" data-setting="mirror" type="checkbox">
             <span class="switch"></span>
           </label>
           <label class="toggle-row" for="cut_border">
-            <span><strong>Cut Border</strong><small>Outline the material sheet</small></span>
+            <span class="toggle-copy"><strong>Cut Border</strong><button type="button" class="info-tip" aria-label="Cut an outline around the material sheet after the artwork paths.">i</button></span>
             <input id="cut_border" data-setting="cut_border" type="checkbox">
             <span class="switch"></span>
           </label>
           <label class="toggle-row" for="show_original">
-            <span><strong>Show Artwork</strong><small>Overlay source paths</small></span>
+            <span class="toggle-copy"><strong>Show Artwork</strong><button type="button" class="info-tip" aria-label="Overlay the original SVG paths in the 2D preview for reference.">i</button></span>
             <input id="show_original" data-setting="show_original" type="checkbox">
             <span class="switch"></span>
           </label>
+          <label class="toggle-row" for="show_fills">
+            <span class="toggle-copy"><strong>Show SVG Fills</strong><button type="button" class="info-tip" aria-label="Shade closed paths in the 2D preview using the SVG fill colours and opacity.">i</button></span>
+            <input id="show_fills" data-setting="show_fills" type="checkbox">
+            <span class="switch"></span>
+          </label>
+          <label class="toggle-row" for="show_order">
+            <span class="toggle-copy"><strong>Show Order Numbers</strong><button type="button" class="info-tip" aria-label="Show numbered handles at each path's entry point in the 2D preview. Click a handle to select its path; drag closed-path handles to move the entry point.">i</button></span>
+            <input id="show_order" data-setting="show_order" type="checkbox">
+            <span class="switch"></span>
+          </label>
 
-          <button id="btnReset" class="btn btn-ghost btn-block">Reset Settings</button>
+          <button id="btnReset" class="btn btn-ghost btn-block" title="Restore all settings to their default values">Reset Settings</button>
         </section>
 
         <section class="card overcut-card">
@@ -181,19 +189,7 @@
           </div>
 
           <div class="field">
-            <label for="overcut_mode">Default lead-out</label>
-            <select id="overcut_mode" data-setting="overcut_mode" class="setting-select">
-              <option value="none">None</option>
-              <option value="line">On line</option>
-              <option value="extend">Extend</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="overcut_distance">Lead-out length</label>
-            <div class="input-wrap"><input id="overcut_distance" data-setting="overcut_distance" type="number" step="0.05" min="0"><span>mm</span></div>
-          </div>
-          <div class="field">
-            <label for="leadin_mode">Default lead-in</label>
+            <div class="field-label"><label for="leadin_mode">Default lead-in</label><button type="button" class="info-tip" aria-label="How the blade approaches each path start: None adds nothing; Extend continues straight along the start direction; On line (closed paths only) enters along the end portion of the contour. Select a path to override it individually.">i</button></div>
             <select id="leadin_mode" data-setting="leadin_mode" class="setting-select">
               <option value="none">None</option>
               <option value="line">On line</option>
@@ -201,39 +197,56 @@
             </select>
           </div>
           <div class="field">
-            <label for="leadin_distance">Lead-in length</label>
+            <div class="field-label"><label for="leadin_distance">Lead-in length</label><button type="button" class="info-tip" aria-label="Length of the default lead-in in millimetres. Also used for a path whose individual lead-in length is left empty.">i</button></div>
             <div class="input-wrap"><input id="leadin_distance" data-setting="leadin_distance" type="number" step="0.05" min="0"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <div class="field-label"><label for="overcut_mode">Default lead-out</label><button type="button" class="info-tip" aria-label="How the blade leaves each path end: None adds nothing; Extend continues straight past the end along the exit direction; On line (closed paths only) re-traces the beginning of the contour. Select a path to override it individually.">i</button></div>
+            <select id="overcut_mode" data-setting="overcut_mode" class="setting-select">
+              <option value="none">None</option>
+              <option value="line">On line</option>
+              <option value="extend">Extend</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-label"><label for="overcut_distance">Lead-out length</label><button type="button" class="info-tip" aria-label="Length of the default lead-out in millimetres. Also used for a path whose individual lead-out length is left empty.">i</button></div>
+            <div class="input-wrap"><input id="overcut_distance" data-setting="overcut_distance" type="number" step="0.05" min="0"><span>mm</span></div>
+          </div>
+        </section>
+
+        <section class="card path-details-card">
+          <div class="card-head">
+            <h2>Path Details</h2>
           </div>
 
           <div id="selectedPathPanel" class="selected-path-panel">
             <div class="selected-path-head">
               <span class="selected-path-label">Selected path</span>
+              <button type="button" class="info-tip" aria-label="Click an order number in the 2D preview or a row in Cut Order to edit that path. Per-path settings override the global defaults and are saved with the project.">i</button>
               <strong id="selectedPathName">None</strong>
               <button id="btnClearSelectedPath" class="selected-clear" type="button" title="Clear path selection">×</button>
             </div>
+            <div class="field">
+              <div class="field-label"><label for="path_direction">Cutting direction</label><button type="button" class="info-tip" aria-label="Cutting direction for the selected path. Auto lets the cut-order optimizer choose; Normal keeps the original SVG direction; Reversed cuts the opposite way. For open paths, Normal and Reversed select the starting endpoint.">i</button></div>
+              <select id="path_direction" class="setting-select">
+                <option value="auto">Auto</option>
+                <option value="normal">Normal</option>
+                <option value="reversed">Reversed</option>
+              </select>
+            </div>
             <div id="entrySlideRow" class="entry-slide-row hidden">
               <div class="entry-slide-head">
-                <label for="path_entry_offset">Entry position</label>
+                <div class="entry-slide-label">
+                  <label for="path_entry_offset">Entry position</label>
+                  <button type="button" class="info-tip" aria-label="Manually slide the start position around a closed contour. Click Auto to return to automatic entry-point selection.">i</button>
+                </div>
                 <span id="path_entry_offset_value">0.0 mm</span>
                 <button id="btnClearEntryOffset" class="btn btn-small btn-ghost" type="button" title="Return to automatic entry point">Auto</button>
               </div>
               <input id="path_entry_offset" type="range" min="0" max="100" step="0.1" value="0">
             </div>
             <div class="field">
-              <label for="path_leadout_type">Lead-out type</label>
-              <select id="path_leadout_type" class="setting-select">
-                <option value="">Use default</option>
-                <option value="none">None</option>
-                <option value="line">On line</option>
-                <option value="extend">Extend</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="path_leadout_length">Lead-out length</label>
-              <div class="input-wrap"><input id="path_leadout_length" type="number" step="0.05" min="0" placeholder="default"><span>mm</span></div>
-            </div>
-            <div class="field">
-              <label for="path_leadin_type">Lead-in type</label>
+              <div class="field-label"><label for="path_leadin_type">Lead-in type</label><button type="button" class="info-tip" aria-label="Override the global default lead-in for this path. Use default follows the Overcut &amp; Leads setting.">i</button></div>
               <select id="path_leadin_type" class="setting-select">
                 <option value="">Use default</option>
                 <option value="none">None</option>
@@ -242,19 +255,24 @@
               </select>
             </div>
             <div class="field">
-              <label for="path_leadin_length">Lead-in length</label>
+              <div class="field-label"><label for="path_leadin_length">Lead-in length</label><button type="button" class="info-tip" aria-label="Override the lead-in length for this path in millimetres. Leave empty to use the global default.">i</button></div>
               <div class="input-wrap"><input id="path_leadin_length" type="number" step="0.05" min="0" placeholder="default"><span>mm</span></div>
             </div>
-            <p id="selectedPathHint" class="selected-path-hint">Click an order number or path row to edit its lead-in and lead-out.</p>
+            <div class="field">
+              <div class="field-label"><label for="path_leadout_type">Lead-out type</label><button type="button" class="info-tip" aria-label="Override the global default lead-out for this path. Use default follows the Overcut &amp; Leads setting. Open paths support only None and Extend.">i</button></div>
+              <select id="path_leadout_type" class="setting-select">
+                <option value="">Use default</option>
+                <option value="none">None</option>
+                <option value="line">On line</option>
+                <option value="extend">Extend</option>
+              </select>
+            </div>
+            <div class="field">
+              <div class="field-label"><label for="path_leadout_length">Lead-out length</label><button type="button" class="info-tip" aria-label="Override the lead-out length for this path in millimetres. Leave empty to use the global default.">i</button></div>
+              <div class="input-wrap"><input id="path_leadout_length" type="number" step="0.05" min="0" placeholder="default"><span>mm</span></div>
+            </div>
+            <p id="selectedPathHint" class="selected-path-hint"></p>
           </div>
-
-          <label class="toggle-row" for="show_fills">
-            <span><strong>Show SVG Fills</strong><small>Translucent fill using SVG colours</small></span>
-            <input id="show_fills" data-setting="show_fills" type="checkbox">
-            <span class="switch"></span>
-          </label>
-
-          <p class="settings-hint"><strong>None</strong> adds nothing. <strong>Extend</strong> continues straight in the movement direction (lead-in approaches the start along the start direction; lead-out continues past the end). <strong>On line</strong> (closed paths only) follows the path geometry: lead-in enters along the end portion of the path, lead-out re-traces the beginning of the path. Default is None; select an order number in the preview or a path row to override one path.</p>
         </section>
 
         <section class="card align-card">
@@ -264,41 +282,33 @@
           </div>
 
           <label class="toggle-row" for="initial_align_enabled">
-            <span><strong>Alignment Line</strong><small>Cut a short +X line below the material to align the trailing blade</small></span>
+            <span class="toggle-copy"><strong>Alignment Line</strong><button type="button" class="info-tip" aria-label="Cut a short horizontal +X alignment line below the material to align the trailing blade before the first path. Shown in green in 2D. Disable to skip the line and start the first path directly (align the blade manually or accept its initial swivel).">i</button></span>
             <input id="initial_align_enabled" data-setting="initial_align_enabled" type="checkbox">
             <span class="switch"></span>
           </label>
 
           <div class="field">
-            <label for="initial_align_x">Start X</label>
+            <div class="field-label"><label for="initial_align_x">Start X</label><button type="button" class="info-tip" aria-label="X position where the alignment line starts, measured from the material's left edge. The line runs horizontally in the +X direction.">i</button></div>
             <div class="input-wrap"><input id="initial_align_x" data-setting="initial_align_x" type="number" step="0.1"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="initial_align_below">Below material</label>
+            <div class="field-label"><label for="initial_align_below">Below material</label><button type="button" class="info-tip" aria-label="Distance below the material's bottom edge where the alignment line is cut.">i</button></div>
             <div class="input-wrap"><input id="initial_align_below" data-setting="initial_align_below" type="number" step="0.1" min="0"><span>mm</span></div>
           </div>
           <div class="field">
-            <label for="initial_align_length">Line length</label>
+            <div class="field-label"><label for="initial_align_length">Line length</label><button type="button" class="info-tip" aria-label="Length of the initial alignment cut along +X, in millimetres.">i</button></div>
             <div class="input-wrap"><input id="initial_align_length" data-setting="initial_align_length" type="number" step="0.1" min="0"><span>mm</span></div>
           </div>
-
-          <p class="settings-hint">Moves to <strong>Start X</strong> from the material's left edge and <strong>Below material</strong> below its bottom edge, plunges and cuts horizontally to +X. The blade tip trails behind the pivot by the knife offset. In 2D the line is shown in green. Disable to skip the line and start the first path directly (align the blade manually or accept its initial swivel).</p>
         </section>
 
         <section class="card order-card">
           <div class="card-head">
-            <h2>Cut Order</h2>
+            <h2>Cut Order <button type="button" class="info-tip" aria-label="Cut order and entry-point selection. Preset buttons reorder paths and entry points automatically; the order list matches the actual G-code cut order.">i</button></h2>
             <span id="orderBadge" class="badge">Auto</span>
           </div>
 
-          <label class="toggle-row" for="show_order">
-            <span><strong>Show Order Numbers</strong><small>Number each path at its entry point in 2D preview</small></span>
-            <input id="show_order" data-setting="show_order" type="checkbox">
-            <span class="switch"></span>
-          </label>
-
           <label class="toggle-row" for="reduce_swivel">
-            <span><strong>Reduce Swivel Arcs</strong><small>Choose entry edges to align blade direction between paths</small></span>
+            <span class="toggle-copy"><strong>Reduce Swivel Arcs</strong><button type="button" class="info-tip" aria-label="Choose entry points and path directions between cuts to align the blade heading and reduce swivel arcs, trading some rapid travel for fewer rotations.">i</button></span>
             <input id="reduce_swivel" data-setting="reduce_swivel" type="checkbox">
             <span class="switch"></span>
           </label>
@@ -332,7 +342,7 @@
               <button id="tab2d" class="view-tab active" role="tab" aria-selected="true" title="2D toolpath preview (Ctrl+1)">2D Toolpath</button>
               <button id="tab3d" class="view-tab" role="tab" aria-selected="false" title="3D cut simulator (Ctrl+2)">3D Cut Simulator</button>
             </div>
-            <div id="viewInfo" class="view-info">Pan: drag · Zoom: wheel</div>
+            <button id="viewInfo" type="button" class="view-info info-tip" aria-label="Pan: drag · Zoom: wheel">i</button>
           </div>
 
           <div id="view2d" class="view-panel">
@@ -393,17 +403,16 @@
               <canvas id="simCanvas"></canvas>
               <div id="simEmpty" class="empty-state">Load an SVG to run the 3D cut simulation.</div>
               <div class="sim-hud" aria-live="off">
-                <div class="hud-row"><span>State</span><strong id="simHudMode">—</strong></div>
+                <div class="hud-row"><span>State <button type="button" class="info-tip" aria-label="Pivot path = programmed XY; the orange ring and vertical drop line show the pivot centre on the material plane. Final cut path = blade tip trail (pivot minus knife offset along heading). The blade only swivels while its tip is in the material; swivel arcs play in slow motion.">i</button></span><strong id="simHudMode">—</strong></div>
                 <div class="hud-row"><span>Pivot X / Y / Z</span><strong id="simHudPos">—</strong></div>
                 <div class="hud-row"><span>Blade tip X / Y / Z</span><strong id="simHudTip">—</strong></div>
                 <div class="hud-row"><span>Blade heading</span><strong id="simHudHeading">—</strong></div>
-                <div class="hud-note">Pivot path = programmed XY; the orange ring and vertical drop line show the pivot centre on the material plane. Final cut path = blade tip trail (pivot - knife offset along heading). The blade only swivels while its tip is in the material; swivel arcs play in slow motion.</div>
               </div>
               <div id="simWarning" class="sim-warning hidden" role="status"></div>
               <div class="sim-controls">
                 <button id="simPlay" class="btn btn-primary btn-small">▶ Play</button>
                 <button id="simRestart" class="btn btn-small" title="Restart simulation">↺</button>
-                <input id="simSlider" type="range" min="0" max="1000" value="0" step="1" title="Simulation position">
+                <input id="simSlider" type="range" min="0" max="1000" value="0" step="0.01" title="Simulation position (mouse wheel to scrub, Shift+wheel for fine steps)">
                 <span id="simTime" class="sim-time">0:00 / 0:00</span>
                 <select id="simSpeed" class="sim-speed" title="Simulation speed">
                   <option value="0.25">0.25×</option>
