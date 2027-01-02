@@ -8,7 +8,12 @@
 
   const STORAGE_KEY = 'drag-knife-calculator.settings.v1'
   const PROFILES_KEY = 'drag-knife-calculator.profiles.v1'
+  const UI_STORAGE_KEY = 'drag-knife-calculator.ui.v1'
   const PROFILE_KEYS = ['knife_size', 'blade_width', 'blade_length', 'rot_depth']
+  const GCODE_PANE_MIN_HEIGHT = 100
+  const GCODE_PANE_MAX_HEIGHT = 560
+  const GCODE_PANE_DEFAULT_HEIGHT = 236
+  const GCODE_PANE_MIN_PREVIEW_HEIGHT = 248
 
   const BUILTIN_PROFILES = [
     {
@@ -51,6 +56,11 @@
   let pendingInputTimer = null
   let entryDrag = null
   let entryDragRaf = 0
+  let optimizerDialogReturnFocus = null
+  let gcodePaneHeightTarget = GCODE_PANE_DEFAULT_HEIGHT
+  let gcodePaneHeight = GCODE_PANE_DEFAULT_HEIGHT
+  let layoutStyleSheet = null
+  let layoutStyleSheetChecked = false
 
   // Profiles
   let customProfiles = []
@@ -73,13 +83,15 @@
       'btnOpen', 'btnOpenEmpty', 'btnExportSvg', 'btnSaveSvg', 'btnSaveGcode', 'btnCopy',
       'btnCopySmall', 'btnSaveSmall', 'btnReset', 'btnFit', 'btnZoomIn', 'btnZoomOut',
       'dropZone', 'dropZoneLabel', 'dropOverlay', 'emptyState', 'canvasArea', 'canvas',
+      'contentArea', 'gcodePaneHeight', 'gcodePaneHeightValue',
       'gcodeText', 'toast', 'fileBadge', 'materialDims', 'statPaths', 'statLines',
       'statLength', 'statTime',
       'knifeProfile', 'profileStatus', 'profileSummary', 'btnSaveProfile',
       'btnRevertProfile', 'btnDeleteProfile', 'btnCalibSvg', 'calibDetails',
       'calibRadius', 'btnApplyCalib',
-      'show_order', 'orderBadge', 'orderList', 'orderSummary',
-      'btnOrderInnerFirst', 'btnOrderOptimize', 'btnOrderInnerOptimize', 'btnOrderReset',
+      'show_order', 'orderBadge', 'btnOptimizeOrder', 'orderList', 'orderSummary',
+      'orderOptimizeModal', 'orderOptimizeDialog', 'btnOrderOptimizeClose',
+      'btnOrderOptimizeCancel', 'btnOrderOptimizeApply',
       'btnToggleOrder', 'overcutBadge', 'overcut_mode', 'overcut_distance',
       'leadin_mode', 'leadin_distance', 'show_fills', 'alignBadge',
       'selectedPathPanel', 'selectedPathName', 'btnClearSelectedPath',
@@ -193,6 +205,69 @@
     settingsSaveTimer = window.setTimeout(function () {
       saveStoredSettings(settings)
     }, 150)
+  }
+
+  function loadUiPreferences () {
+    try {
+      const raw = window.localStorage.getItem(UI_STORAGE_KEY)
+      if (!raw) return {}
+      const parsed = JSON.parse(raw)
+      return parsed && typeof parsed === 'object' ? parsed : {}
+    } catch (err) {
+      return {}
+    }
+  }
+
+  function saveUiPreferences () {
+    try {
+      window.localStorage.setItem(UI_STORAGE_KEY, JSON.stringify({
+        gcodePaneHeight: gcodePaneHeightTarget
+      }))
+    } catch (err) {
+      // Ignore storage failures.
+    }
+  }
+
+  function getLayoutStyleSheet () {
+    if (layoutStyleSheet || layoutStyleSheetChecked) return layoutStyleSheet
+    layoutStyleSheetChecked = true
+    try {
+      if (typeof CSSStyleSheet !== 'function' || !document.adoptedStyleSheets) return null
+      layoutStyleSheet = new CSSStyleSheet()
+      document.adoptedStyleSheets = document.adoptedStyleSheets.concat(layoutStyleSheet)
+    } catch (err) {
+      layoutStyleSheet = null
+    }
+    return layoutStyleSheet
+  }
+
+  function gcodePaneMaxHeight () {
+    const contentHeight = els.contentArea ? els.contentArea.clientHeight : 0
+    if (!(contentHeight > 0)) return GCODE_PANE_MAX_HEIGHT
+    const available = Math.floor(contentHeight - GCODE_PANE_MIN_PREVIEW_HEIGHT)
+    return Math.max(GCODE_PANE_MIN_HEIGHT, Math.min(GCODE_PANE_MAX_HEIGHT, available))
+  }
+
+  function applyGcodePaneHeight (nextHeight, persist) {
+    if (nextHeight !== undefined && nextHeight !== null) {
+      const value = Number(nextHeight)
+      if (Number.isFinite(value)) {
+        gcodePaneHeightTarget = Math.max(GCODE_PANE_MIN_HEIGHT,
+          Math.min(GCODE_PANE_MAX_HEIGHT, Math.round(value)))
+      }
+    }
+    const max = gcodePaneMaxHeight()
+    const applied = Math.max(GCODE_PANE_MIN_HEIGHT, Math.min(max, gcodePaneHeightTarget))
+    gcodePaneHeight = applied
+    const sheet = getLayoutStyleSheet()
+    if (sheet) sheet.replaceSync(':root{--gcode-pane-height:' + applied + 'px}')
+    if (els.gcodePaneHeight) {
+      els.gcodePaneHeight.min = String(GCODE_PANE_MIN_HEIGHT)
+      els.gcodePaneHeight.max = String(max)
+      els.gcodePaneHeight.value = String(applied)
+    }
+    if (els.gcodePaneHeightValue) els.gcodePaneHeightValue.textContent = applied + ' px'
+    if (persist) saveUiPreferences()
   }
 
   // ---------------------------------------------------------------------
@@ -699,19 +774,84 @@
     })
   }
 
-  function applyOrderStrategy (strategy, label) {
-    const before = converter.getState()
-    if (!before.hasSource) {
+  function getOptimizerInputs () {
+    return document.querySelectorAll('[data-opt-setting]')
+  }
+
+  function syncOptimizerDialog (settings) {
+    const s = settings || converter.getSettings()
+    getOptimizerInputs().forEach(function (input) {
+      const key = input.getAttribute('data-opt-setting')
+      if (!key) return
+      input.checked = !!s[key]
+    })
+  }
+
+  function readOptimizerOptions () {
+    const options = {}
+    getOptimizerInputs().forEach(function (input) {
+      const key = input.getAttribute('data-opt-setting')
+      if (key) options[key] = !!input.checked
+    })
+    return options
+  }
+
+  function openOptimizerDialog () {
+    const state = converter.getState()
+    if (!state.hasSource) {
       showToast('Load an SVG first.', 'error')
       return
     }
-    const after = converter.reorderPaths(strategy)
+    syncOptimizerDialog(state.settings)
+    optimizerDialogReturnFocus = document.activeElement
+    els.orderOptimizeModal.classList.remove('hidden')
+    if (els.orderOptimizeDialog) els.orderOptimizeDialog.focus()
+  }
+
+  function closeOptimizerDialog (restoreFocus) {
+    if (!els.orderOptimizeModal) return
+    els.orderOptimizeModal.classList.add('hidden')
+    if (restoreFocus && optimizerDialogReturnFocus &&
+        document.contains(optimizerDialogReturnFocus) &&
+        typeof optimizerDialogReturnFocus.focus === 'function') {
+      optimizerDialogReturnFocus.focus()
+    }
+    optimizerDialogReturnFocus = null
+  }
+
+  function applyOptimizerDialog () {
+    const before = converter.getState()
+    if (!before.hasSource) {
+      closeOptimizerDialog(true)
+      showToast('Load an SVG first.', 'error')
+      return
+    }
+    const after = converter.optimizeOrder(readOptimizerOptions())
+    scheduleSettingsSave(after.settings)
+    closeOptimizerDialog(true)
     const beforeTravel = (before.stats && before.stats.travelDistance) || 0
     const afterTravel = (after.stats && after.stats.travelDistance) || 0
     showToast(
-      label + ' — rapid travel ' + formatLength(beforeTravel) + ' → ' + formatLength(afterTravel) + '.',
+      'Cut order optimized — rapid travel ' + formatLength(beforeTravel) + ' → ' + formatLength(afterTravel) + '.',
       'success'
     )
+  }
+
+  function trapOptimizerDialogFocus (e) {
+    if (!els.orderOptimizeDialog) return
+    const focusable = els.orderOptimizeDialog.querySelectorAll(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+    )
+    if (!focusable.length) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === els.orderOptimizeDialog)) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
   }
 
   function renderOrderList (state) {
@@ -798,13 +938,11 @@
       if (els.orderSummary) {
         els.orderSummary.textContent =
           'Rapid travel ' + formatLength(state.stats && state.stats.travelDistance || 0) +
-          ' · entry points chosen nearest the previous cut.'
+          ' · run Optimize Order to reorder paths and entry points.'
       }
     }
 
-    ;['btnOrderInnerFirst', 'btnOrderOptimize', 'btnOrderInnerOptimize', 'btnOrderReset'].forEach(function (id) {
-      if (els[id]) els[id].disabled = !hasSource
-    })
+    if (els.btnOptimizeOrder) els.btnOptimizeOrder.disabled = !hasSource
   }
 
   function updateUiFromState (state) {
@@ -1099,23 +1237,27 @@
     els.btnSaveSvg.addEventListener('click', function () { saveSvg(true) })
     els.btnCopy.addEventListener('click', copyGcode)
     els.btnCopySmall.addEventListener('click', copyGcode)
+    els.gcodePaneHeight.addEventListener('input', function () {
+      applyGcodePaneHeight(els.gcodePaneHeight.value, false)
+    })
+    els.gcodePaneHeight.addEventListener('change', function () {
+      applyGcodePaneHeight(els.gcodePaneHeight.value, true)
+    })
+    window.addEventListener('resize', function () {
+      applyGcodePaneHeight()
+    })
     els.btnReset.addEventListener('click', resetSettings)
     els.btnFit.addEventListener('click', function () { converter.fitToView() })
     els.btnZoomIn.addEventListener('click', function () { converter.zoomIn() })
     els.btnZoomOut.addEventListener('click', function () { converter.zoomOut() })
     els.btnToggleOrder.addEventListener('click', toggleOrderNumbers)
 
-    els.btnOrderInnerFirst.addEventListener('click', function () {
-      applyOrderStrategy('inner-first', 'Inner-first order')
-    })
-    els.btnOrderOptimize.addEventListener('click', function () {
-      applyOrderStrategy('optimize', 'Optimized movement order')
-    })
-    els.btnOrderInnerOptimize.addEventListener('click', function () {
-      applyOrderStrategy('inner-optimize', 'Inner-first optimized order')
-    })
-    els.btnOrderReset.addEventListener('click', function () {
-      applyOrderStrategy('default', 'Default order restored')
+    els.btnOptimizeOrder.addEventListener('click', openOptimizerDialog)
+    els.btnOrderOptimizeClose.addEventListener('click', function () { closeOptimizerDialog(true) })
+    els.btnOrderOptimizeCancel.addEventListener('click', function () { closeOptimizerDialog(true) })
+    els.btnOrderOptimizeApply.addEventListener('click', applyOptimizerDialog)
+    els.orderOptimizeModal.addEventListener('click', function (e) {
+      if (e.target === els.orderOptimizeModal) closeOptimizerDialog(true)
     })
 
     els.btnClearSelectedPath.addEventListener('click', clearSelectedPath)
@@ -1218,10 +1360,21 @@
       }
     })
 
+    window.addEventListener('keydown', function (e) {
+      if (!els.orderOptimizeModal || els.orderOptimizeModal.classList.contains('hidden')) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeOptimizerDialog(true)
+        return
+      }
+      if (e.key === 'Tab') trapOptimizerDialogFocus(e)
+    })
+
     // Space toggles 3D playback when the simulator tab is active and the
     // user is not typing in a field.
     window.addEventListener('keydown', function (e) {
       if (e.code !== 'Space' || currentView !== '3d' || !sim) return
+      if (els.orderOptimizeModal && !els.orderOptimizeModal.classList.contains('hidden')) return
       const tag = (e.target && e.target.tagName || '').toLowerCase()
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return
       e.preventDefault()
@@ -1309,6 +1462,11 @@
     cacheElements()
     bindInfoTips()
     bindMenuAndIpc()
+
+    const storedUi = loadUiPreferences()
+    const storedPaneHeight = Number(storedUi.gcodePaneHeight)
+    if (Number.isFinite(storedPaneHeight)) gcodePaneHeightTarget = storedPaneHeight
+    applyGcodePaneHeight()
 
     if (api && api.getAppInfo) {
       api.getAppInfo().then(function (info) {

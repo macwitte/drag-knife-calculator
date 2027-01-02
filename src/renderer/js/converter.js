@@ -14,6 +14,8 @@
     precision: 0.1,
     curve_quality: 0.5,
     angle_threshold: 0.5,
+    line_width_2d: 0.55,
+    line_width_3d: 0,
     material_thickness: 0.5,
     blade_width: 0.6,
     blade_length: 24,
@@ -21,6 +23,12 @@
     show_order: true,
     show_fills: true,
     reduce_swivel: false,
+    optimize_travel: true,
+    optimize_inner_first: false,
+    optimize_groups: false,
+    optimize_start: true,
+    optimize_direction: true,
+    optimize_border_last: true,
     overcut_mode: 'none',
     overcut_distance: 0.5,
     leadin_mode: 'none',
@@ -33,6 +41,16 @@
 
   const OVERCUT_MODES = ['none', 'line', 'extend']
 
+  const OPTIMIZER_SETTING_KEYS = [
+    'optimize_travel',
+    'optimize_inner_first',
+    'optimize_groups',
+    'reduce_swivel',
+    'optimize_start',
+    'optimize_direction',
+    'optimize_border_last'
+  ]
+
   const SETTING_LIMITS = {
     knife_size: { min: 0.01, max: 50 },
     feed_rate: { min: 1, max: 100000 },
@@ -43,6 +61,8 @@
     precision: { min: 0.01, max: 50 },
     curve_quality: { min: 0, max: 180 },
     angle_threshold: { min: 0, max: 180 },
+    line_width_2d: { min: 0.05, max: 50 },
+    line_width_3d: { min: 0, max: 50 },
     material_thickness: { min: 0, max: 1000 },
     blade_width: { min: 0.1, max: 20 },
     blade_length: { min: 1, max: 200 },
@@ -701,9 +721,14 @@
   function collectRawPaths (item) {
     const result = []
     let groupCounter = 0
+    let orderGroupCounter = 0
 
     function nextGroupId () {
       return 'g' + (groupCounter++)
+    }
+
+    function nextOrderGroupId () {
+      return 'og' + (orderGroupCounter++)
     }
 
     function addPathNode (node, style) {
@@ -716,6 +741,9 @@
       geometry.fillAlpha = fill ? fill.alpha : 0
       geometry.fillRule = style && style.fillRule ? style.fillRule : 'nonzero'
       geometry.groupId = style && style.groupId ? style.groupId : nextGroupId()
+      geometry.orderGroupId = style && style.orderGroupId
+        ? style.orderGroupId
+        : nextOrderGroupId()
       geometry.hasFill = !!fill
       geometry.isCompound = !!(style && style.isCompound)
       result.push({
@@ -740,6 +768,7 @@
           : null
         const fillRule = node.fillRule || context.fillRule || 'nonzero'
         const groupId = nextGroupId()
+        const orderGroupId = context.orderGroupId || nextOrderGroupId()
         const children = node.children || []
         for (let i = 0; i < children.length; i++) {
           visit(children[i], {
@@ -747,8 +776,10 @@
             fillRule: fillRule,
             opacity: nextOpacity,
             groupId: groupId,
+            orderGroupId: orderGroupId,
             forceParentFill: true,
-            isCompound: true
+            isCompound: true,
+            atRoot: false
           })
         }
         return
@@ -760,6 +791,11 @@
           ? { rgb: info.rgb.slice(), alpha: info.alpha }
           : null
         const fillRule = node.fillRule || context.fillRule || 'nonzero'
+        // The imported SVG root is usually a Group. Only nested groups count
+        // as explicit SVG groups for the "keep groups together" option.
+        const orderGroupId = context.atRoot
+          ? context.orderGroupId
+          : (context.orderGroupId || nextOrderGroupId())
         const children = node.children || []
         for (let i = 0; i < children.length; i++) {
           visit(children[i], {
@@ -767,8 +803,10 @@
             fillRule: fillRule,
             opacity: nextOpacity,
             groupId: null,
+            orderGroupId: orderGroupId,
             forceParentFill: false,
-            isCompound: false
+            isCompound: false,
+            atRoot: false
           })
         }
         return
@@ -791,6 +829,7 @@
           fill: fill,
           fillRule: fillRule,
           groupId: groupId,
+          orderGroupId: context.orderGroupId || nextOrderGroupId(),
           isCompound: !!context.isCompound
         })
         return
@@ -798,7 +837,9 @@
 
       if (node.children) {
         const children = node.children
-        for (let i = 0; i < children.length; i++) visit(children[i], context)
+        for (let i = 0; i < children.length; i++) {
+          visit(children[i], Object.assign({}, context, { atRoot: false }))
+        }
       }
     }
 
@@ -807,8 +848,10 @@
       fillRule: 'nonzero',
       opacity: 1,
       groupId: null,
+      orderGroupId: null,
       forceParentFill: false,
-      isCompound: false
+      isCompound: false,
+      atRoot: true
     })
     return result
   }
@@ -912,6 +955,7 @@
     dst.fillAlpha = Number.isFinite(src.fillAlpha) ? src.fillAlpha : 0
     dst.fillRule = src.fillRule || 'nonzero'
     dst.groupId = src.groupId || ''
+    dst.orderGroupId = src.orderGroupId || ''
     dst.hasFill = !!src.hasFill
     dst.isCompound = !!src.isCompound
     return dst
@@ -1006,6 +1050,7 @@
     dst.fillAlpha = src.fillAlpha
     dst.fillRule = src.fillRule
     dst.groupId = src.groupId
+    dst.orderGroupId = src.orderGroupId
     dst.hasFill = src.hasFill
     return dst
   }
@@ -1644,6 +1689,9 @@
 
     const W = source.materialWidth
     const H = source.materialHeight
+    const lineWidth2d = Number(settings.line_width_2d) > 0
+      ? Number(settings.line_width_2d)
+      : DEFAULT_SETTINGS.line_width_2d
 
     backgroundLayer = new paper.Layer()
     backgroundLayer.name = 'background'
@@ -1728,7 +1776,7 @@
         from: [initialAlignment.start.x, initialAlignment.start.y],
         to: [initialAlignment.end.x, initialAlignment.end.y],
         strokeColor: '#16a34a',
-        strokeWidth: 0.9,
+        strokeWidth: lineWidth2d * 1.65,
         strokeCap: 'round',
         insert: false
       })
@@ -1766,6 +1814,7 @@
       p.fillAlpha = Number.isFinite(geom.fillAlpha) ? geom.fillAlpha : 0
       p.fillRule = geom.fillRule || 'nonzero'
       p.groupId = geom.groupId || ''
+      p.orderGroupId = geom.orderGroupId || ''
       p.hasFill = !!geom.hasFill
       rawPaths.push(p)
     })
@@ -1777,6 +1826,7 @@
       borderPath.fillAlpha = 0
       borderPath.fillRule = 'nonzero'
       borderPath.groupId = ''
+      borderPath.orderGroupId = ''
       borderPath.hasFill = false
       rawPaths.push(borderPath)
     }
@@ -1805,16 +1855,23 @@
       return buildPathEntry(p, naturalIndex)
     })
 
-    const needContainment = strategy === 'inner-first' || strategy === 'inner-optimize'
-    if (needContainment) computeContainment(entries)
-
-    if (strategy) {
+    let optimizationObjective = null
+    if (strategy && typeof strategy === 'object') {
+      const optimizerOptions = normalizeOptimizerOptions(strategy)
+      pathOrder = computeOptimizedOrder(entries, optimizerOptions)
+      orderLabel = 'Optimized'
+      optimizationObjective = {
+        travel: optimizerOptions.travel,
+        swivel: optimizerOptions.swivel
+      }
+    } else if (strategy) {
+      if (strategy === 'inner-first') computeContainment(entries)
       pathOrder = computeStrategyOrder(strategy, entries)
       orderLabel = strategy === 'default' ? 'Auto' : (STRATEGY_LABELS[strategy] || 'Custom')
     }
 
     const orderedEntries = resolveOrderedEntries(entries)
-    const selection = assignEntryPoints(orderedEntries)
+    const selection = assignEntryPoints(orderedEntries, optimizationObjective)
     currentEntryPaths = {}
     orderedEntries.forEach(function (entry) {
       currentEntryPaths[entry.id] = entry.path
@@ -1913,7 +1970,7 @@
       const overlay = new paper.Path({
         insert: false,
         strokeColor: color,
-        strokeWidth: 1.2,
+        strokeWidth: lineWidth2d * 2.2,
         strokeCap: 'round',
         strokeJoin: 'round'
       })
@@ -1931,17 +1988,18 @@
     dragknifePath.forEach(function (p) {
       const display = p.clone({ insert: false })
       display.strokeColor = '#1d4ed8'
-      display.strokeWidth = 0.55
+      display.strokeWidth = lineWidth2d
       display.strokeCap = 'round'
       display.strokeJoin = 'round'
       display.fillColor = null
       pathLayer.addChild(display)
 
-      // Highlight rotation arcs.
+      // Highlight rotation arcs. Paper.js splits arcs wider than 90 degrees
+      // into multiple curves; highlight every piece of the swivel arc.
       const curves = p.curves
       for (let i = 0; i < curves.length; i++) {
         const curve = curves[i]
-        if (curve.isArc) {
+        if (curve.isArc || curve.isArcPart) {
           const arc = new paper.Path({
             insert: false,
             segments: [
@@ -1949,7 +2007,7 @@
               new paper.Segment(curve.segment2.point.clone(), curve.segment2.handleIn.clone(), curve.segment2.handleOut.clone())
             ],
             strokeColor: '#ea580c',
-            strokeWidth: 1.1,
+            strokeWidth: lineWidth2d,
             strokeCap: 'round'
           })
           arcLayer.addChild(arc)
@@ -2049,6 +2107,7 @@
       naturalIndex: naturalIndex,
       closed: closed,
       isBorder: isBorder,
+      orderGroupId: path.orderGroupId || '',
       label: isBorder ? 'Material border' : ('Path ' + (parseInt(id.replace(/^p/, ''), 10) + 1)),
       length: path.getLength(),
       hasArea: !!path.hasFill && closed,
@@ -2263,7 +2322,7 @@
           const local = manualOffset - (prefix[ci] || 0)
           addClosedArcCandidate(ci, local, manualOffset)
         }
-      } else {
+      } else if (settings.optimize_start) {
         // A closed contour can start at any segment anchor (corner/curve join).
         for (let i = 0; i < segs.length; i++) addClosedAnchorCandidate(i, false)
         // With swivel-aware selection, also allow sliding the entry point
@@ -2280,6 +2339,9 @@
             }
           }
         }
+      } else if (segs.length) {
+        // Start-point optimization disabled: keep the original first segment.
+        addClosedAnchorCandidate(0, false)
       }
     } else if (segs.length) {
       // An open path can be cut from either endpoint (forward or reversed).
@@ -2302,7 +2364,8 @@
             exitPivot: { x: last.point.x + inLast.x * offset, y: last.point.y + inLast.y * offset }
           }, 0)
         }
-        if (directionOverride !== false) {
+        if (directionOverride === true ||
+            (directionOverride !== false && settings.optimize_direction)) {
           const revStartTan = { x: -inLast.x, y: -inLast.y }
           const revExitTan = { x: -outFirst.x, y: -outFirst.y }
           finalizeCandidate({
@@ -2344,12 +2407,14 @@
     return null
   }
 
-  function entryCandidateCost (cand, prevExit, prevTangent) {
-    const travel = Math.hypot(cand.startPivot.x - prevExit.x, cand.startPivot.y - prevExit.y)
-    if (!settings.reduce_swivel || !prevTangent) return travel
+  function candidateMovement (cand, prevExit, prevTangent, swivelEnabled) {
     const startPoint = cand.leadStartPoint || cand.point
     const startTan = cand.leadStartTangent || cand.tangent
     const startPivot = cand.leadStartPivot || cand.startPivot
+    const directTravel = Math.hypot(startPivot.x - prevExit.x, startPivot.y - prevExit.y)
+    if (!swivelEnabled || !prevTangent) {
+      return { travel: directTravel, swivel: 0 }
+    }
     const dot = Math.max(-1, Math.min(1,
       prevTangent.x * startTan.x + prevTangent.y * startTan.y))
     const angle = Math.acos(dot)
@@ -2364,9 +2429,21 @@
       const arcStartX = startPoint.x + prevTangent.x * knife
       const arcStartY = startPoint.y + prevTangent.y * knife
       const rapid = Math.hypot(arcStartX - prevExit.x, arcStartY - prevExit.y)
-      return rapid + knife * angle
+      return { travel: rapid, swivel: knife * angle }
     }
-    return Math.hypot(startPivot.x - prevExit.x, startPivot.y - prevExit.y)
+    return { travel: directTravel, swivel: 0 }
+  }
+
+  function entryCandidateCost (cand, prevExit, prevTangent, objective) {
+    const obj = objective || {
+      travel: true,
+      swivel: !!settings.reduce_swivel
+    }
+    const movement = candidateMovement(cand, prevExit, prevTangent, !!obj.swivel)
+    let cost = 0
+    if (obj.travel) cost += movement.travel
+    if (obj.swivel) cost += movement.swivel
+    return cost
   }
 
   function candidateCursorExit (cand) {
@@ -2383,12 +2460,12 @@
       : cand.exitTangent
   }
 
-  function bestCandidate (candidates, prevExit, prevTangent) {
+  function bestCandidate (candidates, prevExit, prevTangent, objective) {
     let best = null
     let bestCost = Infinity
     for (let i = 0; i < candidates.length; i++) {
       const cand = candidates[i]
-      const cost = entryCandidateCost(cand, prevExit, prevTangent)
+      const cost = entryCandidateCost(cand, prevExit, prevTangent, objective)
       if (cost < bestCost - 1e-9) {
         best = cand
         bestCost = cost
@@ -2462,14 +2539,14 @@
     }
   }
 
-  function orderCost (ids, itemById, initialPos) {
+  function orderCost (ids, itemById, initialPos, objective) {
     let cursor = initialPos
     let cursorTangent = getInitialEntryTangent()
     let total = 0
     for (let i = 0; i < ids.length; i++) {
       const item = itemById[ids[i]]
       if (!item) continue
-      const pick = bestCandidate(item.candidates || [], cursor, cursorTangent)
+      const pick = bestCandidate(item.candidates || [], cursor, cursorTangent, objective)
       if (pick.cand) {
         total += pick.dist
         cursor = candidateCursorExit(pick.cand) || cursor
@@ -2479,7 +2556,27 @@
     return total
   }
 
-  function isValidRelocationOrder (ids, itemById, checkPrecedence) {
+  function orderRespectsGroups (ids, itemById) {
+    const seen = {}
+    let previous = ''
+    for (let i = 0; i < ids.length; i++) {
+      const item = itemById[ids[i]]
+      if (!item) return false
+      const groupId = item.groupId || ''
+      if (!groupId) {
+        previous = ''
+        continue
+      }
+      if (groupId !== previous) {
+        if (seen[groupId]) return false
+        seen[groupId] = true
+        previous = groupId
+      }
+    }
+    return true
+  }
+
+  function isValidRelocationOrder (ids, itemById, options) {
     const position = {}
     let borderCount = 0
     for (let i = 0; i < ids.length; i++) {
@@ -2489,40 +2586,59 @@
       if (item.entry.isBorder) borderCount++
     }
     if (borderCount > 1) return false
-    // Border must stay after all artwork paths.
-    if (borderCount === 1) {
+    // Border must stay after all artwork paths when requested.
+    if (options.borderLast && borderCount === 1) {
       for (let k = 0; k < ids.length; k++) {
         if (itemById[ids[k]].entry.isBorder && k !== ids.length - 1) return false
       }
     }
-    if (!checkPrecedence) return true
-    for (let i = 0; i < ids.length; i++) {
-      const item = itemById[ids[i]]
-      if (!item || item.entry.isBorder) continue
-      for (let c = 0; c < item.containsIds.length; c++) {
-        const childPos = position[item.containsIds[c]]
-        if (childPos !== undefined && childPos > i) return false
+    if (options.innerFirst) {
+      for (let i = 0; i < ids.length; i++) {
+        const item = itemById[ids[i]]
+        if (!item || item.entry.isBorder) continue
+        for (let c = 0; c < item.containsIds.length; c++) {
+          const childPos = position[item.containsIds[c]]
+          if (childPos !== undefined && childPos > i) return false
+        }
       }
     }
+    if (options.groups && !orderRespectsGroups(ids, itemById)) return false
     return true
   }
 
-  function improveOrderByRelocation (ids, itemById, checkPrecedence) {
+  function improveOrderByRelocation (ids, itemById, options, objective) {
     const initialPos = { x: initialKnifePosition.x, y: initialKnifePosition.y }
     let current = ids.slice()
-    let bestCost = orderCost(current, itemById, initialPos)
+    let bestCost = orderCost(current, itemById, initialPos, objective)
     for (let round = 0; round < 3; round++) {
       let improved = false
-      for (let i = 0; i < current.length; i++) {
-        const id = current[i]
-        const without = current.slice(0, i).concat(current.slice(i + 1))
+      const blocks = []
+      let cursor = 0
+      while (cursor < current.length) {
+        let end = cursor + 1
+        const item = itemById[current[cursor]]
+        const groupId = options.groups && item ? (item.groupId || '') : ''
+        if (groupId) {
+          while (end < current.length) {
+            const next = itemById[current[end]]
+            if (!next || (next.groupId || '') !== groupId) break
+            end++
+          }
+        }
+        blocks.push({ start: cursor, end: end })
+        cursor = end
+      }
+      for (let b = 0; b < blocks.length; b++) {
+        const block = blocks[b]
+        const moving = current.slice(block.start, block.end)
+        const without = current.slice(0, block.start).concat(current.slice(block.end))
         let bestTrial = null
         let bestTrialCost = bestCost
         for (let pos = 0; pos <= without.length; pos++) {
-          if (pos === i) continue
-          const trial = without.slice(0, pos).concat([id], without.slice(pos))
-          if (!isValidRelocationOrder(trial, itemById, checkPrecedence)) continue
-          const cost = orderCost(trial, itemById, initialPos)
+          if (pos === block.start) continue
+          const trial = without.slice(0, pos).concat(moving, without.slice(pos))
+          if (!isValidRelocationOrder(trial, itemById, options)) continue
+          const cost = orderCost(trial, itemById, initialPos, objective)
           if (cost < bestTrialCost - 1e-6) {
             bestTrial = trial
             bestTrialCost = cost
@@ -2540,19 +2656,40 @@
     return current
   }
 
-  function optimizeOrder (entries, innerFirst) {
+  function normalizeOptimizerOptions (rawOptions) {
+    return {
+      travel: !rawOptions || rawOptions.travel !== false,
+      swivel: !!(rawOptions && rawOptions.swivel),
+      innerFirst: !!(rawOptions && rawOptions.innerFirst),
+      groups: !!(rawOptions && rawOptions.groups),
+      borderLast: !rawOptions || rawOptions.borderLast !== false
+    }
+  }
+
+  function computeOptimizedOrder (entries, rawOptions) {
+    if (!entries.length) return []
+    const options = normalizeOptimizerOptions(rawOptions)
+    const objective = { travel: options.travel, swivel: options.swivel }
+    if (options.innerFirst) computeContainment(entries)
+
+    const baseCompare = options.innerFirst ? innerFirstCompare : defaultCompare
+    const baseSorted = entries.slice().sort(baseCompare)
+    const baseRank = {}
+    baseSorted.forEach(function (entry, idx) { baseRank[entry.id] = idx })
+
     const itemById = {}
     const items = entries.map(function (entry) {
       const item = {
         entry: entry,
         candidates: entry.candidates,
         containsIds: entry.containsIds || [],
-        naturalIndex: entry.naturalIndex
+        groupId: entry.orderGroupId || '',
+        naturalIndex: entry.naturalIndex,
+        baseRank: baseRank[entry.id] !== undefined ? baseRank[entry.id] : entry.naturalIndex
       }
       itemById[entry.id] = item
       return item
     })
-    if (!items.length) return []
 
     const remaining = items.slice()
     const remainingSet = {}
@@ -2560,37 +2697,79 @@
     const cursor = { x: initialKnifePosition.x, y: initialKnifePosition.y }
     let cursorTangent = getInitialEntryTangent()
     let ids = []
+    let activeGroupId = null
+
+    function groupHasPendingExternalChild (groupId) {
+      if (!groupId) return false
+      for (let g = 0; g < remaining.length; g++) {
+        const item = remaining[g]
+        if (item.groupId !== groupId) continue
+        for (let k = 0; k < item.containsIds.length; k++) {
+          const childId = item.containsIds[k]
+          const childItem = itemById[childId]
+          if (!childItem || childItem.groupId === groupId) continue
+          if (remainingSet[childId]) return true
+        }
+      }
+      return false
+    }
 
     while (remaining.length) {
       let available = remaining
-      if (innerFirst) {
+      if (options.innerFirst) {
         const filtered = remaining.filter(function (item) {
-          if (item.entry.isBorder) return remaining.length === 1
+          if (item.entry.isBorder) {
+            return !options.borderLast || remaining.length === 1
+          }
           for (let k = 0; k < item.containsIds.length; k++) {
             if (remainingSet[item.containsIds[k]]) return false
           }
           return true
         })
         if (filtered.length) available = filtered
-      } else {
-        const nonBorder = remaining.filter(function (item) { return !item.entry.isBorder })
+      }
+      if (options.borderLast) {
+        const nonBorder = available.filter(function (item) { return !item.entry.isBorder })
         if (nonBorder.length) available = nonBorder
       }
+      if (options.groups && options.innerFirst && !activeGroupId) {
+        const ready = available.filter(function (item) {
+          return !groupHasPendingExternalChild(item.groupId)
+        })
+        if (ready.length) available = ready
+      }
+      if (options.groups && activeGroupId) {
+        let sameGroup = available.filter(function (item) {
+          return item.groupId === activeGroupId
+        })
+        if (!sameGroup.length) {
+          sameGroup = remaining.filter(function (item) {
+            return item.groupId === activeGroupId
+          })
+        }
+        if (sameGroup.length) available = sameGroup
+        else activeGroupId = null
+      }
+      if (!available.length) available = remaining
 
       let best = null
       for (let a = 0; a < available.length; a++) {
         const item = available[a]
         for (let c = 0; c < item.candidates.length; c++) {
           const cand = item.candidates[c]
-          const d = entryCandidateCost(cand, cursor, cursorTangent)
-          if (!best || d < best.dist - 1e-9 ||
-              (Math.abs(d - best.dist) <= 1e-9 && item.naturalIndex < best.item.naturalIndex)) {
-            best = { item: item, cand: cand, dist: d }
+          const cost = entryCandidateCost(cand, cursor, cursorTangent, objective)
+          if (!best ||
+              cost < best.cost - 1e-9 ||
+              (Math.abs(cost - best.cost) <= 1e-9 &&
+                (item.baseRank < best.item.baseRank ||
+                  (item.baseRank === best.item.baseRank &&
+                    item.naturalIndex < best.item.naturalIndex)))) {
+            best = { item: item, cand: cand, cost: cost }
           }
         }
       }
       if (!best) {
-        best = { item: available[0], cand: available[0].candidates[0], dist: 0 }
+        best = { item: available[0], cand: available[0].candidates[0], cost: 0 }
       }
 
       const chosen = best.item
@@ -2604,17 +2783,36 @@
       remainingSet[chosen.entry.id] = false
       const idx = remaining.indexOf(chosen)
       if (idx >= 0) remaining.splice(idx, 1)
+
+      if (options.groups) {
+        const groupId = chosen.groupId
+        if (groupId) {
+          let stillRemaining = false
+          for (let k = 0; k < remaining.length; k++) {
+            if (remaining[k].groupId === groupId) {
+              stillRemaining = true
+              break
+            }
+          }
+          activeGroupId = stillRemaining ? groupId : null
+        } else {
+          activeGroupId = null
+        }
+      }
     }
 
     if (ids.length > 1 && ids.length <= 80) {
-      ids = improveOrderByRelocation(ids, itemById, innerFirst)
+      ids = improveOrderByRelocation(ids, itemById, options, objective)
     }
 
-    // Guarantee that the combined preset is never worse than plain inner-first.
-    if (innerFirst) {
+    // Guarantee that inner-first ordering is never worse than the plain
+    // containment-sorted baseline when group constraints are not active.
+    if (options.innerFirst && !options.groups) {
       const baseline = entries.slice().sort(innerFirstCompare).map(function (e) { return e.id })
       const initialPos = { x: initialKnifePosition.x, y: initialKnifePosition.y }
-      if (orderCost(baseline, itemById, initialPos) < orderCost(ids, itemById, initialPos) - 1e-9) {
+      if (isValidRelocationOrder(baseline, itemById, options) &&
+          orderCost(baseline, itemById, initialPos, objective) <
+            orderCost(ids, itemById, initialPos, objective) - 1e-9) {
         ids = baseline
       }
     }
@@ -2626,8 +2824,15 @@
     if (strategy === 'inner-first') {
       return entries.slice().sort(innerFirstCompare).map(function (e) { return e.id })
     }
-    if (strategy === 'optimize') return optimizeOrder(entries, false)
-    if (strategy === 'inner-optimize') return optimizeOrder(entries, true)
+    if (strategy === 'optimize' || strategy === 'inner-optimize') {
+      return computeOptimizedOrder(entries, {
+        travel: true,
+        swivel: !!settings.reduce_swivel,
+        innerFirst: strategy === 'inner-optimize',
+        groups: false,
+        borderLast: true
+      })
+    }
     return entries.slice().sort(defaultCompare).map(function (e) { return e.id })
   }
 
@@ -2661,14 +2866,14 @@
     return pathOrder.map(function (id) { return byId[id] }).filter(Boolean)
   }
 
-  function assignEntryPoints (orderedEntries) {
+  function assignEntryPoints (orderedEntries, objective) {
     const selections = []
     let cursor = { x: initialKnifePosition.x, y: initialKnifePosition.y }
     let cursorTangent = getInitialEntryTangent()
     let travel = 0
     for (let i = 0; i < orderedEntries.length; i++) {
       const entry = orderedEntries[i]
-      const pick = bestCandidate(entry.candidates, cursor, cursorTangent)
+      const pick = bestCandidate(entry.candidates, cursor, cursorTangent, objective)
       const chosen = pick.cand
       travel += pick.dist
       applyEntryChoice(entry, chosen)
@@ -2782,12 +2987,16 @@
 
           const lenC = p.curves.length
           p.arcTo(through, to)
+          const arcEnd = p.curves.length - 1
+          for (let c = lenC; c <= arcEnd; c++) {
+            p.curves[c].isArcPart = true
+          }
           p.curves[lenC].isBeforeArc = true
-          p.curves[p.curves.length - 1].isArc = true
-          p.curves[p.curves.length - 1].arc_center = center
-          p.curves[p.curves.length - 1].arc_start = from
-          p.curves[p.curves.length - 1].arc_end = to
-          p.curves[p.curves.length - 1].arc_clockwise = isClockwise
+          p.curves[arcEnd].isArc = true
+          p.curves[arcEnd].arc_center = center
+          p.curves[arcEnd].arc_start = from
+          p.curves[arcEnd].arc_end = to
+          p.curves[arcEnd].arc_clockwise = isClockwise
         }
       }
     }
@@ -2829,14 +3038,17 @@
         const p = new paper.Path({ insert: false })
         p.moveTo(from)
         p.arcTo(through, to)
-        const len = p.curves.length
+        const arcCount = p.curves.length
         nxtPath.insertSegments(0, p.segments)
+        for (let c = 0; c < arcCount; c++) {
+          nxtPath.curves[c].isArcPart = true
+        }
         nxtPath.curves[0].isBeforeArc = true
-        nxtPath.curves[len - 1].isArc = true
-        nxtPath.curves[len - 1].arc_center = center
-        nxtPath.curves[len - 1].arc_start = from
-        nxtPath.curves[len - 1].arc_end = to
-        nxtPath.curves[len - 1].arc_clockwise = isClockwise
+        nxtPath.curves[arcCount - 1].isArc = true
+        nxtPath.curves[arcCount - 1].arc_center = center
+        nxtPath.curves[arcCount - 1].arc_start = from
+        nxtPath.curves[arcCount - 1].arc_end = to
+        nxtPath.curves[arcCount - 1].arc_clockwise = isClockwise
       }
     }
     return dragknifePath
@@ -2991,15 +3203,14 @@
     out.push(createGcodeZDown(settings.mov_depth))
 
     let isFirst = true
-    let isIgnore = false
     let needFeed = true
 
     for (let idx = 0; idx < convertedPath.curves.length; idx++) {
       const curve = convertedPath.curves[idx]
-      if (curve.isArc === true || curve.isBeforeArc === true || isIgnore) {
-        if (curve.isBeforeArc === true) isIgnore = true
-        if (curve.isArc === true) isIgnore = false
-        if (isIgnore === true) continue
+      if (curve.isArcPart === true) {
+        // The whole swivel arc emits one G2/G3 move from the last piece's
+        // stored arc metadata; skip the other Paper.js arc pieces.
+        if (curve.isArc !== true) continue
 
         const center = curve.arc_center
         const start = curve.arc_start
@@ -3031,16 +3242,17 @@
           out.push(createGcodeLine(curve, needFeed))
           needFeed = false
         }
-      } else {
-        if (isFirst) {
-          out.push(createGcodeGoto(curve.point1))
-          out.push(createGcodeZDown(settings.cut_depth))
-          needFeed = true
-          isFirst = false
-        }
-        out.push(createGcodeLine(curve, needFeed))
-        needFeed = false
+        continue
       }
+
+      if (isFirst) {
+        out.push(createGcodeGoto(curve.point1))
+        out.push(createGcodeZDown(settings.cut_depth))
+        needFeed = true
+        isFirst = false
+      }
+      out.push(createGcodeLine(curve, needFeed))
+      needFeed = false
     }
     return out
   }
@@ -3600,6 +3812,29 @@
     return defaultBaseName('dragknife') + '-toolpath.svg'
   }
 
+  function currentOptimizerOptions () {
+    return {
+      travel: settings.optimize_travel !== false,
+      swivel: !!settings.reduce_swivel,
+      innerFirst: !!settings.optimize_inner_first,
+      groups: !!settings.optimize_groups,
+      borderLast: settings.optimize_border_last !== false
+    }
+  }
+
+  function optimizeOrder (options) {
+    if (!source || !paperReady) return makeState()
+    if (options && typeof options === 'object') {
+      const partial = {}
+      OPTIMIZER_SETTING_KEYS.forEach(function (key) {
+        if (Object.prototype.hasOwnProperty.call(options, key)) partial[key] = options[key]
+      })
+      if (Object.keys(partial).length) settings = normalizeSettings(partial)
+    }
+    rebuild(currentOptimizerOptions())
+    return makeState()
+  }
+
   function reorderPaths (strategy) {
     if (!source || !paperReady) return makeState()
     rebuild(strategy || 'default')
@@ -3645,6 +3880,7 @@
     slideEntryAtScreenPoint: slideEntryAtScreenPoint,
     defaultGcodeFileName: defaultGcodeFileName,
     defaultSvgFileName: defaultSvgFileName,
+    optimizeOrder: optimizeOrder,
     reorderPaths: reorderPaths,
     resetOrder: function () { return reorderPaths('default') },
     movePath: movePath,

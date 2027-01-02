@@ -152,6 +152,14 @@
             <div class="field-label"><label for="angle_threshold">Angle Threshold</label><button type="button" class="info-tip" aria-label="Minimum turn angle in degrees that triggers a swivel arc at corners and between paths. Smaller values swivel at more corners.">i</button></div>
             <div class="input-wrap"><input id="angle_threshold" data-setting="angle_threshold" type="number" step="0.1" min="0"><span>deg</span></div>
           </div>
+          <div class="field">
+            <div class="field-label"><label for="line_width_2d">2D Line Width</label><button type="button" class="info-tip" aria-label="Stroke width of toolpath lines in the 2D preview, in millimetres. Arc and lead overlays scale with this value.">i</button></div>
+            <div class="input-wrap"><input id="line_width_2d" data-setting="line_width_2d" type="number" step="0.05" min="0.05"><span>mm</span></div>
+          </div>
+          <div class="field">
+            <div class="field-label"><label for="line_width_3d">3D Line Width</label><button type="button" class="info-tip" aria-label="Width of toolpath ribbons in the 3D simulator, in millimetres. Set to 0 for automatic width that scales with the material size.">i</button></div>
+            <div class="input-wrap"><input id="line_width_3d" data-setting="line_width_3d" type="number" step="0.05" min="0"><span>mm</span></div>
+          </div>
 
           <label class="toggle-row" for="mirror">
             <span class="toggle-copy"><strong>Mirror X</strong><button type="button" class="info-tip" aria-label="Flip the artwork horizontally before generating the toolpath.">i</button></span>
@@ -242,22 +250,11 @@
 
         <section class="card order-card">
           <div class="card-head">
-            <h2>Cut Order <button type="button" class="info-tip" aria-label="Cut order and entry-point selection. Preset buttons reorder paths and entry points automatically; the order list matches the actual G-code cut order.">i</button></h2>
+            <h2>Cut Order <button type="button" class="info-tip" aria-label="Cut order and entry-point selection. Optimize Order reorders paths and entry points using the options you choose; the move buttons still let you fine-tune the order manually.">i</button></h2>
             <span id="orderBadge" class="badge">Auto</span>
           </div>
 
-          <label class="toggle-row" for="reduce_swivel">
-            <span class="toggle-copy"><strong>Reduce Swivel Arcs</strong><button type="button" class="info-tip" aria-label="Choose entry points and path directions between cuts to align the blade heading and reduce swivel arcs, trading some rapid travel for fewer rotations.">i</button></span>
-            <input id="reduce_swivel" data-setting="reduce_swivel" type="checkbox">
-            <span class="switch"></span>
-          </label>
-
-          <div class="order-presets">
-            <button id="btnOrderInnerFirst" class="btn btn-small" title="Cut nested inner contours before the contours that contain them">Inner First</button>
-            <button id="btnOrderOptimize" class="btn btn-small" title="Reorder paths and entry points to minimize rapid travel distance">Optimize Distance</button>
-            <button id="btnOrderInnerOptimize" class="btn btn-small" title="Keep inner contours first while minimizing rapid travel distance">Inner + Optimize</button>
-            <button id="btnOrderReset" class="btn btn-small btn-ghost" title="Restore the default cut order">Default Order</button>
-          </div>
+          <button id="btnOptimizeOrder" class="btn btn-primary order-optimize-btn" type="button" title="Open cut-order optimization options">Optimize Order</button>
 
           <div id="orderList" class="order-list" role="list" aria-label="Cut order paths"></div>
           <p id="orderSummary" class="order-summary">Load an SVG to set the cut order.</p>
@@ -335,7 +332,7 @@
         </section>
       </aside>
 
-      <section class="content">
+      <section id="contentArea" class="content">
         <div class="view-pane">
           <div class="view-tabs">
             <div class="tab-group" role="tablist" aria-label="View mode">
@@ -434,6 +431,11 @@
               <span id="gcodeHint" class="muted">Mach3 · absolute mm</span>
             </div>
             <div class="toolbar-actions">
+              <label class="gcode-height-control" for="gcodePaneHeight" title="Drag to resize the G-code Output area">
+                <span>Height</span>
+                <input id="gcodePaneHeight" type="range" min="100" max="560" step="1" value="236" aria-label="G-code Output area height">
+                <output id="gcodePaneHeightValue" for="gcodePaneHeight">236 px</output>
+              </label>
               <button id="btnCopySmall" class="btn btn-small">Copy</button>
               <button id="btnSaveSmall" class="btn btn-small">Save .tap</button>
             </div>
@@ -443,6 +445,80 @@
       </section>
     </main>
   </div>
+  <div id="orderOptimizeModal" class="modal-backdrop hidden" role="presentation">
+    <div id="orderOptimizeDialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="orderOptimizeTitle" tabindex="-1">
+      <div class="modal-head">
+        <div>
+          <h2 id="orderOptimizeTitle">Optimize Cut Order</h2>
+          <p class="modal-subtitle">Choose how paths are ordered and how entry points are selected. These options are saved as defaults and included in exported SVG projects.</p>
+        </div>
+        <button id="btnOrderOptimizeClose" class="modal-close" type="button" aria-label="Close optimization options" title="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="toggle-row optimizer-row" for="opt_travel">
+          <span class="optimizer-copy">
+            <strong>Minimize travel distance</strong>
+            <small>Shorten rapid moves between the end of one path and the start of the next.</small>
+          </span>
+          <input id="opt_travel" data-opt-setting="optimize_travel" type="checkbox">
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row optimizer-row" for="opt_inner_first">
+          <span class="optimizer-copy">
+            <strong>Cut inner contours first</strong>
+            <small>Cut nested inner contours before the outer contours that contain them.</small>
+          </span>
+          <input id="opt_inner_first" data-opt-setting="optimize_inner_first" type="checkbox">
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row optimizer-row" for="opt_groups">
+          <span class="optimizer-copy">
+            <strong>Keep SVG groups together</strong>
+            <small>Keep paths from the same SVG group adjacent in the cut order.</small>
+          </span>
+          <input id="opt_groups" data-opt-setting="optimize_groups" type="checkbox">
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row optimizer-row" for="opt_border_last">
+          <span class="optimizer-copy">
+            <strong>Cut material border last</strong>
+            <small>Place the outer material border after all artwork paths when Cut Border is enabled.</small>
+          </span>
+          <input id="opt_border_last" data-opt-setting="optimize_border_last" type="checkbox">
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row optimizer-row" for="opt_swivel">
+          <span class="optimizer-copy">
+            <strong>Minimize swivel arcs</strong>
+            <small>Prefer entry points and directions that align the blade with the previous cut, trading rapid travel for fewer rotations.</small>
+          </span>
+          <input id="opt_swivel" data-opt-setting="reduce_swivel" type="checkbox">
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row optimizer-row" for="opt_start">
+          <span class="optimizer-copy">
+            <strong>Optimize cut start positions</strong>
+            <small>Allow closed contours to start at any corner or curve anchor instead of keeping their original first point.</small>
+          </span>
+          <input id="opt_start" data-opt-setting="optimize_start" type="checkbox">
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row optimizer-row" for="opt_direction">
+          <span class="optimizer-copy">
+            <strong>Optimize cut direction</strong>
+            <small>Allow open paths to be cut from either endpoint unless a path has a direction override.</small>
+          </span>
+          <input id="opt_direction" data-opt-setting="optimize_direction" type="checkbox">
+          <span class="switch"></span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="btnOrderOptimizeCancel" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="btnOrderOptimizeApply" class="btn btn-primary" type="button">Apply</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script src="vendor/three.min.js"></script>

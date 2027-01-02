@@ -69,8 +69,10 @@ together in the project root. It does not require an internet connection.
   viewBox and `preserveAspectRatio` handling.
 - Trailing-blade compensation using the configured knife offset.
 - Automatic path sorting and start-point selection to shorten rapid travel.
-- Cut order control: **Inner First**, **Optimize Distance** and
-  **Inner + Optimize** presets plus manual move earlier/later reordering.
+- Cut order control: one **Optimize Order** button opens an options dialog
+  (travel distance, inner contours first, keep SVG groups together, material
+  border last, minimize swivel arcs, optimize cut start positions and optimize
+  cut direction) plus manual move earlier/later reordering.
 - Useful entry points chosen per path (segment anchors/corners, open-path
   endpoints, and open-path reversal) nearest the previous cut position.
 - Optional numbered cut-order labels at each path's entry point in the 2D
@@ -118,7 +120,7 @@ together in the project root. It does not require an internet connection.
 - Highlighted rotation arcs at corners.
 - Optional cut-order numbers and entry-direction arrows at each path's entry
   point, toggled with **Order #** in the preview toolbar or **Show Order
-  Numbers** in the Cut Order card.
+  Numbers** in the Toolpath & Quality card.
 - Interactive zoom buttons and mouse-wheel zoom.
 
 ### Overcut / lead-in, lead-out and SVG fills
@@ -157,15 +159,15 @@ disabled for open paths in the UI and falls back to None if set globally.
 Per-path editing:
 
 - Click an **order number** in the 2D preview or a **path row** in the Cut
-  Order list. The selected path is highlighted, and the **Selected path** panel
-  in the Overcut & Leads card shows its lead-in/lead-out type and length
-  overrides (leave a field empty to use the default). The panel also shows the
-  effective lead-ins and lead-outs.
+  Order list. The selected path is highlighted, and the **Path Details** card
+  below Cut Order shows its cutting direction plus lead-in/lead-out type and
+  length overrides (leave a field empty to use the default). The panel also
+  shows the effective lead-ins and lead-outs.
 - Lead-ins and lead-outs are integrated into the drag-knife swivel/tangent
   handling, shown as violet (lead-in) and teal (lead-out) overlays in both the
   2D and 3D previews, included in G-code and SVG export, and followed by the 3D
-  simulator. Entry points remain on the contour and can be optimized by the
-  cut-order presets.
+  simulator. Entry points remain on the contour and can be optimized with the
+  **Optimize Order** dialog.
 
 **Show SVG Fills** draws filled SVG objects in the 2D preview using their SVG
 fill colour at reduced opacity so the artwork stays visible through the
@@ -175,24 +177,34 @@ shading. Compound holes are rendered correctly.
 
 - The **Cut Order** card lists every cut path in execution order with its
   number, name, length and move earlier/later buttons.
-- **Inner First** orders nested contours from the innermost to the outermost
-  (material border last).
-- **Optimize Distance** reorders paths and chooses entry points to minimize
-  rapid travel between paths, keeping the material border last.
-- **Inner + Optimize** keeps inner-before-outer containment constraints while
-  also minimizing rapid travel.
-- **Default Order** restores the automatic default ordering.
-- **Reduce Swivel Arcs** (Cut Order card): when enabled, closed-path entry
-  anchors plus continuous samples along edges and curves and the optimize
-  ordering presets are scored using both rapid travel and the blade rotation
-  cost between the previous path end direction and the candidate start
-  direction. The calculation uses the **effective lead-in start
-  point/tangent and effective lead-out end point/tangent**, so extend and
-  on-line lead-ins/lead-outs are taken into account. This prefers a different
-  corner/edge or mid-curve entry whose tangent aligns with the preceding cut,
-  reducing large between-path swivel arcs.
+- The **Optimize Order** button opens a dialog with these options:
+  - **Minimize travel distance**: reorder paths and choose entry points to
+    shorten rapid moves between the end of one path and the start of the next.
+  - **Cut inner contours first**: cut nested contours from the innermost to the
+    outermost before their containing contours.
+  - **Keep SVG groups together**: keep paths from the same SVG group adjacent
+    in the cut order.
+  - **Cut material border last**: place the material border after all artwork
+    paths when Cut Border is enabled.
+  - **Minimize swivel arcs**: closed-path entry anchors plus continuous samples
+    along edges and curves are scored using both rapid travel and the blade
+    rotation cost between the previous path end direction and the candidate
+    start direction. The calculation uses the **effective lead-in start
+    point/tangent and effective lead-out end point/tangent**, so extend and
+    on-line lead-ins/lead-outs are taken into account. This prefers a different
+    corner/edge or mid-curve entry whose tangent aligns with the preceding cut,
+    reducing large between-path swivel arcs.
+  - **Optimize cut start positions**: allow closed contours to start at any
+    segment anchor/corner or curve anchor instead of their original first
+    point.
+  - **Optimize cut direction**: allow open paths to be cut from either endpoint
+    unless a path direction override is set.
+- **Apply** runs the optimizer with the selected options and stores them with
+  the local settings and exported SVG project metadata. **Cancel**, the close
+  button or **Escape** closes the dialog without changing the current order or
+  options.
 - **Manual entry sliding**: for a selected closed path, use the **Entry
-  position** slider in the Selected path panel or drag the numbered order
+  position** slider in the Path Details panel or drag the numbered order
   handle along the path in the 2D preview. This fixes the entry at the chosen
   arc length; **Auto** clears the override and returns to automatic entry
   selection. Manual entry offsets are stored in exported SVG project metadata.
@@ -201,13 +213,13 @@ shading. Compound holes are rendered correctly.
   for the effective exit/end direction (**out**). These show the actual
   start/end tangents after lead-in/lead-out processing, which can differ from
   each other.
-- The converter automatically selects a useful entry point for each path:
-  closed contours start at the segment anchor/corner nearest the previous cut
-  end, and open paths can start at either endpoint (reversing the path when
-  that is shorter). The rapid travel distance for the current order is shown
-  under the list.
-- Changing an order preset or manually moving a path updates the G-code, the
-  2D preview and the 3D simulator.
+- Without optimization, the converter automatically selects a useful entry
+  point for each path: closed contours start at the segment anchor/corner
+  nearest the previous cut end, and open paths can start at either endpoint
+  (reversing the path when that is shorter). The rapid travel distance for the
+  current order is shown under the list.
+- Running **Optimize Order**, changing a setting or manually moving a path
+  updates the G-code, the 2D preview and the 3D simulator.
 
 ### 3D cut simulator
 
@@ -391,15 +403,23 @@ accepts SVG files.
 
 Contains all machine and knife settings. See [Settings Reference](#8-settings-reference).
 
+#### Toolpath & Quality
+
+- Sampling precision, curve quality, angle threshold, mirror X, cut border,
+  show artwork, **Show SVG Fills**, show order numbers and **Reset Settings**
+  controls.
+
 #### Overcut & Leads
 
 - **Default lead-in** and **Default lead-out** selectors: None, On line, Extend.
 - **Lead-in length** and **Lead-out length** in millimetres for the defaults.
-- **Selected path** panel (shown when an order number or path row is selected):
-  **Entry position** slider + **Auto** reset for closed paths, per-path
-  **Lead-in** / **Lead-out** type overrides, per-path length overrides, and the
-  effective lead-in/lead-out summary.
-- **Show SVG Fills** toggle for translucent SVG fill shading in the 2D preview.
+
+#### Path Details
+
+- Shown below Cut Order for the selected path (click an order number or path
+  row): cutting direction override, **Entry position** slider + **Auto** reset
+  for closed paths, per-path lead-in/lead-out type overrides, per-path length
+  overrides, and the effective lead-in/lead-out summary.
 
 #### Initial Alignment
 
@@ -419,17 +439,17 @@ Contains all machine and knife settings. See [Settings Reference](#8-settings-re
 
 #### Cut Order
 
-- **Reduce Swivel Arcs** toggle to include between-path blade rotation cost
-  when selecting entry edges and running optimize presets.
+- **Optimize Order** opens the optimizer options dialog. Enable or disable
+  travel distance, inner contours first, keep SVG groups together, material
+  border last, minimize swivel arcs, optimize cut start positions and optimize
+  cut direction, then click **Apply** or **Cancel**.
 - Clicking an order number in the 2D preview or a path row selects that path
-  for entry/lead-in/lead-out editing; dragging a closed path's order-number
-  handle slides its entry point along the path. Lead-out tags show active
-  lead-outs in the list.
-- **Show Order Numbers** toggle for entry-point labels in the 2D preview.
-- **Inner First**, **Optimize Distance**, **Inner + Optimize** and
-  **Default Order** reorder presets.
+  for direction/lead-in/lead-out editing in the Path Details card; dragging a
+  closed path's order-number handle slides its entry point along the path.
+  Lead-out tags show active lead-outs in the list.
 - Scrollable path order list with **▲**/**▼** buttons to manually move paths
-  earlier or later and a summary of rapid travel between paths.
+  earlier or later and a summary of rapid travel between paths. **Show Order
+  Numbers** is in the Toolpath & Quality card.
 
 #### Output
 
@@ -439,7 +459,9 @@ Shows:
 - Number of G-code lines.
 - Estimated toolpath length.
 - Estimated cut time.
-- G-code output text area with **Copy** and **Save .tap** actions.
+- G-code output text area with **Copy** and **Save .tap** actions. The
+  **Height** slider in its toolbar resizes the divider above the output area;
+  the chosen height is remembered between launches.
 
 ### View tabs
 
@@ -464,15 +486,23 @@ Shows:
 | Precision | 0.1 mm | Maximum sampling distance along SVG curves when generating toolpath points. Smaller values produce smoother curves and more G-code lines. |
 | Curve Quality | 0.5° | Tangent-angle tolerance used when merging sampled curve points into line segments. |
 | Angle Threshold | 0.5° | Minimum corner turn angle that triggers a G2/G3 swivel arc. Smaller angles are followed as normal line moves. |
+| 2D Line Width | 0.55 mm | Stroke width of toolpath lines and highlighted rotation arcs in the 2D preview. Lead overlays scale proportionally. |
+| 3D Line Width | 0 (auto) mm | Width of toolpath ribbons in the 3D simulator. Set to 0 for automatic width that scales with the material size. |
 | Mirror X | Off | Mirror the artwork horizontally before converting. |
 | Cut Border | On | Add a rectangular border following the material sheet bounds. |
 | Show Artwork | On | Overlay the original artwork in the 2D preview. |
 | Show Order Numbers | On | Show cut-order numbers and entry-direction arrows in the 2D preview. |
-| Reduce Swivel Arcs | Off | Prefer entry corners/edges and order transitions that align the blade direction with the previous path (including configured lead-in/lead-out start and end tangents), trading some rapid distance for smaller swivel arcs. |
+| Minimize Travel Distance | On | Optimizer option: reorder paths and entry points to shorten rapid moves between paths. |
+| Cut Inner Contours First | Off | Optimizer option: cut nested inner contours before the outer contours that contain them. |
+| Keep SVG Groups Together | Off | Optimizer option: keep paths from the same SVG group adjacent in the cut order. |
+| Cut Material Border Last | On | Optimizer option: place the material border after all artwork paths when Cut Border is enabled. |
+| Minimize Swivel Arcs | Off | Optimizer option: prefer entry points and order transitions that align the blade direction with the previous path (including configured lead-in/lead-out start and end tangents), trading some rapid distance for smaller swivel arcs. |
+| Optimize Cut Start Positions | On | Optimizer option: allow closed contours to start at any segment/corner or curve anchor instead of their original first point. |
+| Optimize Cut Direction | On | Optimizer option: allow open paths to be cut from either endpoint unless overridden by per-path direction. |
 | Show SVG Fills | On | Shade filled SVG objects in the 2D preview with their SVG fill colour at reduced opacity. |
-| Overcut Mode | None | Default lead-out type for paths: None, On line (closed paths only, follows path geometry) or Extend (straight end direction). Per-path overrides are set from the Selected path panel. |
+| Overcut Mode | None | Default lead-out type for paths: None, On line (closed paths only, follows path geometry) or Extend (straight end direction). Per-path overrides are set from the Path Details card. |
 | Overcut Distance | 0.5 mm | Default lead-out length in millimetres. Per-path overrides can use a different length. |
-| Lead-in Mode | None | Default lead-in type for paths: None, On line (closed paths only, follows ending path geometry into the start) or Extend (straight start direction). Per-path overrides are set from the Selected path panel. |
+| Lead-in Mode | None | Default lead-in type for paths: None, On line (closed paths only, follows ending path geometry into the start) or Extend (straight start direction). Per-path overrides are set from the Path Details card. |
 | Lead-in Distance | 0.5 mm | Default lead-in length in millimetres. Per-path overrides can use a different length. |
 | Initial Alignment | On | Enable the horizontal (+X) alignment cut below the material before the first path. |
 | Alignment Start X | 0 mm | Pivot start X coordinate of the alignment line relative to the material's left edge. |
@@ -1040,11 +1070,12 @@ Security hardening:
 4. SVG fill colours, opacity, fill rules and compound-path grouping are
    preserved during import and normalized together with the geometry.
 5. Path metadata and entry-point candidates are built for each contour:
-   closed paths offer every segment anchor as a candidate start, while open
-   paths offer both endpoints and direction. The cut order is resolved from
-   the manual/preset order; closed nested contours can be ordered inner-first
-   using containment depth, and the optimize presets select the next path and
-   entry point by nearest rapid travel.
+   closed paths offer segment anchors as candidate starts when start-position
+   optimization is enabled, while open paths offer both endpoints and direction
+   when direction optimization is enabled. The cut order is resolved from the
+   manual order or the **Optimize Order** options; nested contours can be
+   ordered inner-first using containment depth, explicit SVG groups can be kept
+   together, and travel/swivel scoring selects the next path and entry point.
 6. After entry points are chosen, lead-in and lead-out settings are resolved
    per path (global default plus per-path override). **Extend** prepends or
    appends a straight tail along the start/end tangent. **On line** (closed

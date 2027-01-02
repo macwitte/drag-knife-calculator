@@ -421,7 +421,7 @@ button, input, textarea { font-family: inherit; }
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) 270px;
+  grid-template-rows: minmax(0, 1fr) var(--gcode-pane-height, 236px);
 }
 
 .canvas-pane { min-height: 0; display: flex; flex-direction: column; background: #0a1120; }
@@ -528,6 +528,34 @@ button, input, textarea { font-family: inherit; }
 .pane-title { display: flex; align-items: baseline; gap: 10px; }
 .pane-title h2 { margin: 0; font-size: 12px; font-weight: 650; color: #cbd8e8; }
 .muted { color: var(--faint); font-size: 11px; }
+
+.gcode-height-control {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 4px;
+  padding-right: 10px;
+  border-right: 1px solid #1f3149;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.gcode-height-control > span { white-space: nowrap; }
+#gcodePaneHeight {
+  width: 104px;
+  height: 4px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+#gcodePaneHeightValue {
+  min-width: 42px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: #b9d4ea;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
 
 #gcodeText {
   flex: 1;
@@ -643,7 +671,7 @@ button, input, textarea { font-family: inherit; }
 .calib-row .btn { flex: 0 0 auto; }
 
 /* --- View tabs & panels ----------------------------------------------- */
-.content { grid-template-rows: minmax(0, 1fr) 236px; }
+.content { grid-template-rows: minmax(0, 1fr) var(--gcode-pane-height, 236px); }
 .view-pane {
   min-height: 0;
   min-width: 0;
@@ -824,15 +852,107 @@ button, input, textarea { font-family: inherit; }
 
 .toast.warning { border-color: #7c4d1d; background: #33220f; color: #fde68a; }
 
-/* --- Cut order & entry-point labels ------------------------------------ */
-.order-card .toggle-row { margin-top: 0; padding-top: 2px; }
-.order-presets {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin: 8px 0 10px;
+/* --- Modal dialogs ----------------------------------------------------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(4, 10, 20, 0.72);
 }
-.order-presets .btn { padding: 0 6px; }
+.modal-backdrop.hidden { display: none; }
+.modal {
+  width: min(470px, 100%);
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  background: #101b2e;
+  border: 1px solid #2f4563;
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  outline: none;
+}
+.modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid #1b2a41;
+}
+.modal-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text-strong);
+}
+.modal-subtitle {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.modal-close {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid #263a56;
+  background: #122038;
+  color: #b9c9dd;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.modal-close:hover { background: #1a2e4d; color: #fff; }
+.modal-body {
+  padding: 4px 18px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3d59 transparent;
+}
+.optimizer-row {
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid #16243a;
+}
+.optimizer-row:last-child { border-bottom: 0; }
+.optimizer-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.optimizer-copy strong {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: #cbd5e1;
+}
+.optimizer-copy small {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--faint);
+}
+.optimizer-row .switch { margin-top: 1px; }
+.modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid #1b2a41;
+  background: #0d1829;
+  border-radius: 0 0 12px 12px;
+}
+
+/* --- Cut order & entry-point labels ------------------------------------ */
+.order-optimize-btn { width: 100%; margin: 0 0 10px; }
 .order-list {
   max-height: 220px;
   overflow-y: auto;

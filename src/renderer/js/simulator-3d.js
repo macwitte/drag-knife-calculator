@@ -81,7 +81,8 @@
     blade_length: 24,
     cut_depth: 0,
     feed_rate: 2540,
-    feed_rate_z: 762
+    feed_rate_z: 762,
+    line_width_3d: 0
   }
 
   const cameraState = {
@@ -750,6 +751,11 @@
     return line
   }
 
+  function configured3DLineWidth () {
+    const value = Number(settings.line_width_3d)
+    return Number.isFinite(value) && value > 0 ? Math.max(value, 0.02) : 0
+  }
+
   function buildPlannedToolpath () {
     const rapidPos = []
     const cutPos = []
@@ -770,11 +776,12 @@
     }
 
     const maxDim = Math.max(materialW, materialH, 1)
-    // Keep the toolpath ribbons very fine so the artwork and knife stay
-    // readable even when zoomed in with Follow Knife.
-    const pivotWidth = Math.max(0.12, maxDim * 0.0015)
-    const swivelWidth = Math.max(0.14, maxDim * 0.0018)
-    trailWidth = Math.max(0.08, pivotWidth * 0.55)
+    const configuredWidth = configured3DLineWidth()
+    // 0 = automatic: keep the toolpath ribbons very fine so the artwork and
+    // knife stay readable even when zoomed in with Follow Knife.
+    const pivotWidth = configuredWidth || Math.max(0.12, maxDim * 0.0015)
+    const swivelWidth = pivotWidth
+    trailWidth = Math.max(configuredWidth ? 0.01 : 0.08, pivotWidth * 0.55)
 
     const rapid = makeDashedSegments(
       rapidPos, COLORS.rapid, 0.62,
@@ -799,7 +806,10 @@
   function buildLeadOverlays (overlays) {
     if (!overlays) return
     const maxDim = Math.max(materialW, materialH, 1)
-    const width = Math.max(0.18, maxDim * 0.002)
+    const configuredWidth = configured3DLineWidth()
+    const width = configuredWidth
+      ? Math.max(0.02, configuredWidth * 1.33)
+      : Math.max(0.18, maxDim * 0.002)
     const y = yPivot + 0.02
     function addLines (lines, color, renderOrder) {
       if (!lines || !lines.length) return

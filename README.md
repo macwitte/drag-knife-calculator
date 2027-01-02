@@ -30,16 +30,17 @@ new **Save** action beside **Export SVG**, **Save G-code** and **Copy**.
 
 ![Cut order panel](docs/screenshots/2d-cut-order.png)
 
-The **Cut Order** panel provides inner-first and optimized ordering presets,
-**Reduce Swivel Arcs** entry selection, manual path reordering, per-path
-lead-in/lead-out tags and rapid-travel summary.
+The **Cut Order** panel provides an **Optimize Order** dialog with options for
+travel distance, inner-first ordering, SVG groups, border-last ordering,
+swivel-arc reduction, cut start positions and cut directions, plus manual path
+reordering, per-path lead-in/lead-out tags and a rapid-travel summary.
 
 ![Overcut and lead controls](docs/screenshots/2d-overcut.png)
 
-Selecting an order number or path row opens the **Selected path** panel for
-sliding the closed-path entry point, overriding lead-in/lead-out type and
-length, and seeing the effective lead settings. SVG fills can be toggled and
-shaded with their source SVG colours.
+Selecting an order number or path row opens the **Path Details** card for
+sliding the closed-path entry point, choosing cut direction, overriding
+lead-in/lead-out type and length, and seeing the effective lead settings. SVG
+fills can be toggled and shaded with their source SVG colours.
 
 ### 3D Cut Simulator
 
@@ -76,15 +77,19 @@ Features:
   start-point selection, corner rotation arcs and G2/G3 arc output
 - Cut order control for imported SVG paths
   - Numbered entry-point labels in the 2D preview (toggleable)
-  - Reorder presets: **Inner First**, **Optimize Distance** and
-    **Inner + Optimize** (contour containment plus rapid-travel optimization)
+  - **Optimize Order** button opens an options dialog with **Apply** and
+    **Cancel** actions; choices persist with local settings and exported SVG
+    metadata
+  - Optimization options: minimize travel distance, cut inner contours first,
+    keep SVG groups together, cut the material border last, minimize swivel
+    arcs, optimize cut start positions and optimize cut direction
+  - Swivel-arc minimization chooses entry corners/edges (sampling continuously
+    along edges and curves on closed paths) and cut order using both rapid
+    travel and between-path blade rotation cost, including configured lead-in
+    and lead-out start/end points and tangents
   - Manual path reordering with per-path move earlier/later controls
-  - **Reduce Swivel Arcs** option: chooses entry corners/edges (sampling
-    continuously along edges and curves on closed paths) and optimized cut
-    order using both rapid travel and between-path blade rotation cost,
-    including configured lead-in and lead-out start/end points and tangents
   - Manual entry-point sliding on closed paths: slide the **Entry position**
-    slider in the Selected path panel or drag the numbered handle along the
+    slider in the Path Details card or drag the numbered handle along the
     path; **Auto** restores automatic entry selection
   - Order-number handles show two direction arrows: violet for the effective
     entry/start direction and teal for the exit/end direction (updated when
@@ -186,7 +191,8 @@ Features:
     the scroll wheel), pan (right-drag / Shift-drag), zoom towards the mouse
     pointer (wheel), Follow Knife and Reset View
   - HUD showing state, pivot X/Y/Z, blade tip X/Y/Z and blade heading
-- G-code output with proper XY feed-rate restoration after Z moves
+- G-code output with proper XY feed-rate restoration after Z moves and a
+  **Height** slider in the G-code Output toolbar to resize the output area
 - Unit-aware SVG import: `mm`, `cm`, `in`, `pt`, `pc` and `px` root sizes,
   viewBox and preserveAspectRatio handling; warning for ignored text or images
 - Copy G-code, save G-code (`.tap`, `.nc`, `.gcode`, `.txt`)
