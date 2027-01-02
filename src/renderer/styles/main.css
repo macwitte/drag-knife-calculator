@@ -1010,3 +1010,4 @@ body.sliding-entry, body.sliding-entry * { cursor: grabbing !important; }
 .order-label-arrow.out::after { border-left: 7px solid #14b8a6; }
 .order-label.border .order-label-arrow.in::after { border-left-color: #c4b5fd; }
 .order-label.border .order-label-arrow.out::after { border-left-color: #5eead4; }
+.top-actions .btn.hidden { display: none; }

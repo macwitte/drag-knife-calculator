@@ -31,6 +31,7 @@ function generateDocumentationPdf (rootDir) {
     '-s',
     '--metadata', 'pagetitle=Drag Knife Calculator Documentation',
     '--css', cssPath,
+    '--resource-path', docsDir,
     '--embed-resources',
     '-o', htmlPath
   ], { cwd: docsDir, stdio: 'inherit' })
@@ -41,7 +42,7 @@ function generateDocumentationPdf (rootDir) {
 
   const electronPath = require('electron')
   const workerPath = path.join(__dirname, 'lib', 'print-pdf.js')
-  const printed = spawnSync(electronPath, [workerPath, htmlPath, pdfPath], {
+  const printed = spawnSync(electronPath, ['--headless', '--disable-gpu', workerPath, htmlPath, pdfPath], {
     cwd: dir,
     stdio: 'inherit'
   })

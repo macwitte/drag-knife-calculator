@@ -299,6 +299,22 @@ ipcMain.handle('save-svg', async (event, payload) => {
   }
 })
 
+ipcMain.handle('overwrite-svg', async (event, payload) => {
+  requireTrustedSender(event)
+  if (!payload || typeof payload.filePath !== 'string' || !path.isAbsolute(payload.filePath) ||
+      path.extname(payload.filePath).toLowerCase() !== '.svg' || typeof payload.content !== 'string') {
+    return { canceled: false, error: 'Invalid SVG save request.' }
+  }
+  try {
+    const target = await fs.promises.stat(payload.filePath)
+    if (!target.isFile()) return { canceled: false, error: 'The current SVG path is not a file.' }
+    await fs.promises.writeFile(payload.filePath, payload.content, 'utf8')
+    return { canceled: false, filePath: payload.filePath }
+  } catch (err) {
+    return { canceled: false, error: String(err.message || err) }
+  }
+})
+
 ipcMain.handle('copy-text', (event, text) => {
   requireTrustedSender(event)
   clipboard.writeText(String(text || ''))

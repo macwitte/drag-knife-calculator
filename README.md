@@ -292,7 +292,7 @@ See [AGENTS.md](AGENTS.md) for the full build, release and verification workflow
 Build output:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.5.1.exe
+dist\Drag-Knife-Calculator-Setup-1.5.2.exe
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 

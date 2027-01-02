@@ -63,13 +63,14 @@
   let simDirty = true
   let simTimer = null
   let latestState = null
+  let currentSvgFilePath = null
 
   const els = {}
   const maps = { resizeObserver: null }
 
   function cacheElements () {
     ;[
-      'btnOpen', 'btnOpenEmpty', 'btnExportSvg', 'btnSaveGcode', 'btnCopy',
+      'btnOpen', 'btnOpenEmpty', 'btnExportSvg', 'btnSaveSvg', 'btnSaveGcode', 'btnCopy',
       'btnCopySmall', 'btnSaveSmall', 'btnReset', 'btnFit', 'btnZoomIn', 'btnZoomOut',
       'dropZone', 'dropZoneLabel', 'dropOverlay', 'emptyState', 'canvasArea', 'canvas',
       'gcodeText', 'toast', 'fileBadge', 'materialDims', 'statPaths', 'statLines',
@@ -826,6 +827,8 @@
     }
 
     els.btnExportSvg.disabled = !hasSource
+    els.btnSaveSvg.classList.toggle('hidden', !(state.projectRestored || currentSvgFilePath))
+    els.btnSaveSvg.disabled = !hasSource
     els.btnSaveGcode.disabled = !hasGcode
     els.btnSaveSmall.disabled = !hasGcode
     els.btnCopy.disabled = !hasGcode
@@ -914,12 +917,13 @@
   // File & export actions
   // ---------------------------------------------------------------------
 
-  function loadSvgContent (svgText, name) {
+  function loadSvgContent (svgText, name, filePath) {
     try {
       cancelPendingInput()
       selectedPathId = null
       converter.loadSvgText(svgText, name)
       const state = converter.getState()
+      currentSvgFilePath = state.projectRestored && typeof filePath === 'string' ? filePath : null
       setInputValues(state.settings)
       syncOrderVisibilityControls(state.settings)
       syncOvercutUi(state.settings)
@@ -948,7 +952,7 @@
         showToast('Could not open file: ' + result.error, 'error')
         return
       }
-      loadSvgContent(result.content, result.fileName)
+      loadSvgContent(result.content, result.fileName, result.filePath)
     } catch (err) {
       showToast('Could not open file: ' + (err && err.message ? err.message : String(err)), 'error')
     }
@@ -978,6 +982,10 @@
   }
 
   async function exportSvg () {
+    await saveSvg(false)
+  }
+
+  async function saveSvg (useCurrentPath) {
     const state = converter.getState()
     if (!state.hasSource) {
       showToast('Load an SVG first.', 'error')
@@ -990,14 +998,22 @@
         showToast('Could not generate SVG export.', 'error')
         return
       }
-      const result = await api.saveSvg({
+      const payload = {
         content: svg,
         defaultName: converter.defaultSvgFileName()
-      })
+      }
+      let result
+      if (useCurrentPath && currentSvgFilePath) {
+        result = await api.overwriteSvg({ filePath: currentSvgFilePath, content: svg })
+      } else {
+        result = await api.saveSvg(payload)
+      }
       if (!result || result.canceled) return
       if (result.error) {
         showToast('Could not export SVG: ' + result.error, 'error')
       } else {
+        currentSvgFilePath = result.filePath
+        updateUiFromState(converter.getState())
         showToast('Exported SVG to ' + result.filePath, 'success')
       }
     } catch (err) {
@@ -1054,6 +1070,7 @@
     els.btnSaveGcode.addEventListener('click', saveGcode)
     els.btnSaveSmall.addEventListener('click', saveGcode)
     els.btnExportSvg.addEventListener('click', exportSvg)
+    els.btnSaveSvg.addEventListener('click', function () { saveSvg(true) })
     els.btnCopy.addEventListener('click', copyGcode)
     els.btnCopySmall.addEventListener('click', copyGcode)
     els.btnReset.addEventListener('click', resetSettings)
@@ -1214,8 +1231,9 @@
         return
       }
       const reader = new FileReader()
+      const filePath = api && api.getPathForFile ? api.getPathForFile(svgFile) : null
       reader.onload = function () {
-        loadSvgContent(String(reader.result), svgFile.name)
+        loadSvgContent(String(reader.result), svgFile.name, filePath)
       }
       reader.onerror = function () {
         showToast('Could not read the dropped file.', 'error')
@@ -1251,7 +1269,7 @@
       }
     })
     api.onFileOpen(function (data) {
-      if (data && data.content) loadSvgContent(data.content, data.fileName)
+      if (data && data.content) loadSvgContent(data.content, data.fileName, data.filePath)
     })
   }
 

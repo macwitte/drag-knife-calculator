@@ -1,0 +1,48 @@
+name: Windows release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: startsWith(github.event.head_commit.message, 'Release v')
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Pandoc
+        run: choco install pandoc --no-progress --yes
+
+      - name: Build and prepare release assets
+        run: npm run release
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          gh release create "v$version" `
+            --target $env:GITHUB_SHA `
+            --generate-notes `
+            "dist/Drag-Knife-Calculator-Setup-$version.exe" `
+            "dist/Drag-Knife-Calculator-Setup-$version.exe.blockmap" `
+            dist/latest.yml `
+            docs/DOCUMENTATION.pdf `
+            docs/sbom.cdx.json `
+            docs/LICENSE_INFORMATION.md
