@@ -1,6 +1,6 @@
 # Drag Knife Calculator — Full Documentation
 
-**Version:** 1.5.2
+**Version:** 1.5.3
 **Application:** Drag Knife Calculator  
 **Platform:** Windows 10/11 (x64), Electron 45  
 **Project root:** `C:\dev\projects\drag-knife-calculator`
@@ -261,7 +261,7 @@ shading. Compound holes are rendered correctly.
 Run the generated installer, for example:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.5.2.exe
+dist\Drag-Knife-Calculator-Setup-1.5.3.exe
 ```
 
 The NSIS installer is per-user, allows choosing the installation directory and
@@ -327,10 +327,10 @@ dist\latest.yml
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
-At version 1.5.2 the installer is:
+At version 1.5.3 the installer is:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.5.2.exe
+dist\Drag-Knife-Calculator-Setup-1.5.3.exe
 ```
 
 The packaging configuration is in `package.json` (`build` section). The build
@@ -364,7 +364,7 @@ A bundled sample is available at `samples\rectangle.svg`.
 - **Export SVG** - save the compensated toolpath as a clean SVG in millimetres, with embedded project metadata for round-trip loading.
 - **Save G-code** — save the generated G-code (`.tap`, `.nc`, `.gcode`, `.txt`).
 - **Copy** — copy the generated G-code to the clipboard.
-- A version badge appears beside the subtitle, for example `v1.5.2`.
+- A version badge appears beside the subtitle, for example `v1.5.3`.
 
 ### Left sidebar
 
@@ -1157,6 +1157,8 @@ fixes to the drag-knife physics and 3D simulator.
   documentation PDF; single icon source at `src/assets/icons/icon.ico`.
 - **1.5.2** - Added a metadata-aware **Save** action that overwrites the current
   exported or restored project SVG without another location prompt.
+- **1.5.3** - Updated the toolbar screenshot using a capture of the running
+  Windows application; the image shows **Save**, **Save G-code** and **Copy**.
 - **1.5.1** - Security hardening and dependency update: Electron 45.8.3 and
   electron-builder 26.18.1 with transitive overrides (zero npm audit
   vulnerabilities); trusted-sender validation and payload sanitization for IPC;

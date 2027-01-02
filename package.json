@@ -1,7 +1,7 @@
 {
   "name": "drag-knife-calculator",
   "productName": "Drag Knife Calculator",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Convert SVG artwork into Mach3 drag-knife G-code with preview, settings and export.",
   "main": "src/main/main.js",
   "author": "Markus Witte",

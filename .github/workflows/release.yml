@@ -39,7 +39,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/screenshots/2d-toolpath.png docs/DOCUMENTATION.pdf
+          git add docs/screenshots/2d-toolpath.png docs/DOCUMENTATION.pdf docs/LICENSE_INFORMATION.md docs/sbom.cdx.json
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m 'docs: refresh toolbar screenshot and manual PDF'
@@ -65,5 +65,6 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @assets --clobber
           } else {
-            gh release create $tag --target $env:GITHUB_SHA --generate-notes @assets
+            $target = git rev-parse HEAD
+            gh release create $tag --target $target --generate-notes @assets
           }
