@@ -76,7 +76,9 @@ function release () {
   if (!skipBuild) {
     console.log('Building Windows installer...')
     const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-    run(npmCommand, ['run', 'dist:win'], { shell: process.platform === 'win32' })
+    run(npmCommand, ['run', 'dist:win', '--', '--publish', 'never'], {
+      shell: process.platform === 'win32'
+    })
     const artifacts = [
       'dist/Drag-Knife-Calculator-Setup-' + version + '.exe',
       'dist/Drag-Knife-Calculator-Setup-' + version + '.exe.blockmap',
