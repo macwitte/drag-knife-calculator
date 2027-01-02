@@ -28,8 +28,23 @@ jobs:
       - name: Install Pandoc
         run: choco install pandoc --no-progress --yes
 
+      - name: Capture the application toolbar
+        run: npm run capture:docs-screenshot
+
       - name: Build and prepare release assets
         run: npm run release
+
+      - name: Commit refreshed screenshot and PDF
+        shell: pwsh
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/screenshots/2d-toolpath.png docs/DOCUMENTATION.pdf
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m 'docs: refresh toolbar screenshot and manual PDF'
+            git push origin HEAD:main
+          }
 
       - name: Publish GitHub release
         env:

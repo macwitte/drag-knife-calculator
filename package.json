@@ -11,6 +11,7 @@
     "start": "electron .",
     "dev": "electron . --dev",
     "check": "node --check src/main/main.js && node --check src/main/preload.js && node --check src/renderer/js/app.js && node --check src/renderer/js/converter.js && node --check src/renderer/js/simulator-3d.js",
+    "capture:docs-screenshot": "electron scripts/capture-docs-screenshot.js",
     "generate:sbom": "node scripts/generate-sbom.js",
     "generate:license": "node scripts/generate-license-info.js",
     "docs:pdf": "node scripts/generate-documentation.js",
