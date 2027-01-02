@@ -924,6 +924,7 @@
       converter.loadSvgText(svgText, name)
       const state = converter.getState()
       currentSvgFilePath = state.projectRestored && typeof filePath === 'string' ? filePath : null
+      updateUiFromState(state)
       setInputValues(state.settings)
       syncOrderVisibilityControls(state.settings)
       syncOvercutUi(state.settings)
