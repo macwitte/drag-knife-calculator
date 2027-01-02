@@ -1,29 +1,29 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:d2c02a05-aa93-4b43-b09a-4cfaa8dc2556",
+  "serialNumber": "urn:uuid:15c02aa5-cb64-4c98-bdcb-73b79c666d68",
   "version": 1,
   "metadata": {
-    "timestamp": "2027-01-02T09:13:24.903Z",
+    "timestamp": "2027-01-02T12:21:41.123Z",
     "tools": [
       {
         "vendor": "Drag Knife Calculator",
         "name": "sbom-generator",
-        "version": "1.5.3"
+        "version": "1.6.0"
       }
     ],
     "component": {
       "type": "application",
-      "bom-ref": "pkg:npm/drag-knife-calculator@1.5.3",
+      "bom-ref": "pkg:npm/drag-knife-calculator@1.6.0",
       "name": "drag-knife-calculator",
-      "version": "1.5.3",
+      "version": "1.6.0",
       "description": "Convert SVG artwork into Mach3 drag-knife G-code with preview, settings and export.",
       "licenses": [
         {
           "expression": "MIT"
         }
       ],
-      "purl": "pkg:npm/drag-knife-calculator@1.5.3",
+      "purl": "pkg:npm/drag-knife-calculator@1.6.0",
       "properties": [
         {
           "name": "runtime:electron",
@@ -9124,7 +9124,7 @@
   ],
   "dependencies": [
     {
-      "ref": "pkg:npm/drag-knife-calculator@1.5.3",
+      "ref": "pkg:npm/drag-knife-calculator@1.6.0",
       "dependsOn": [
         "pkg:npm/electron-builder@26.18.1",
         "pkg:npm/electron@45.8.3",

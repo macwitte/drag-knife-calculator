@@ -1,6 +1,6 @@
 # Drag Knife Calculator — Full Documentation
 
-**Version:** 1.5.3
+**Version:** 1.6.0
 **Application:** Drag Knife Calculator  
 **Platform:** Windows 10/11 (x64), Electron 45  
 **Project root:** `C:\dev\projects\drag-knife-calculator`
@@ -295,7 +295,7 @@ shading. Compound holes are rendered correctly.
 Run the generated installer, for example:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.5.3.exe
+dist\Drag-Knife-Calculator-Setup-1.6.0.exe
 ```
 
 The NSIS installer is per-user, allows choosing the installation directory and
@@ -363,10 +363,10 @@ dist\latest.yml
 dist\win-unpacked\Drag Knife Calculator.exe
 ```
 
-At version 1.5.3 the installer is:
+At version 1.6.0 the installer is:
 
 ```text
-dist\Drag-Knife-Calculator-Setup-1.5.3.exe
+dist\Drag-Knife-Calculator-Setup-1.6.0.exe
 ```
 
 The packaging configuration is in `package.json` (`build` section). The build
@@ -411,7 +411,7 @@ A bundled sample is available at `samples\rectangle.svg`.
   location prompt.
 - Open, export and save dialogs remember the last used directory across
   launches (`dialog-state.json` in the application user-data folder).
-- A version badge appears beside the subtitle, for example `v1.5.3`.
+- A version badge appears beside the subtitle, for example `v1.6.0`.
 
 ### Contextual help
 
@@ -1415,6 +1415,16 @@ fixes to the drag-knife physics and 3D simulator.
   exported or restored project SVG without another location prompt.
 - **1.5.3** - Added captures of the running Windows application showing the
   metadata-aware **Save** action, including after the first SVG export.
+- **1.6.0** - Reworked cut-order optimization into a single **Optimize Order**
+  dialog with persistent options (minimize travel, inner contours first, keep
+  SVG groups together, material border last, minimize swivel arcs, optimize cut
+  start positions and cut direction); added per-path cutting direction
+  (`Auto`/`Normal`/`Reversed`), separate **Path Details** card below Cut Order,
+  **Show SVG Fills** and **Show Order Numbers** in Toolpath & Quality,
+  contextual `i` help tooltips, configurable 2D/3D line widths, 3D timeline
+  mouse-wheel scrubbing, remembered last dialog directory, and a draggable
+  resizable G-code Output divider (keyboard accessible, height remembered).
+  Refreshed documentation and captured screenshots covering every feature.
 
 ---
 
