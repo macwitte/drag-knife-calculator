@@ -317,4 +317,4 @@ Total locked packages (including Electron): **264**.
 - No GPL, AGPL or LGPL licenses were found in the locked npm dependency set at the time this document was generated. Re-run the SBOM generation after dependency updates.
 - License texts for individual npm packages are present in their installed package directories under `node_modules`.
 
-_Generated for version 1.5.3 on 2027-01-02T08:58:22.683Z._
+_Generated for version 1.5.3 on 2027-01-02T09:13:24.913Z._
