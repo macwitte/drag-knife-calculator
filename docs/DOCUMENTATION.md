@@ -622,6 +622,10 @@ The 2D view is a Paper.js canvas preview.
 
 ![2D Toolpath view](screenshots/2d-toolpath.png)
 
+The toolbar shows **Save** because this example is an exported project with
+valid embedded metadata. Save writes updated cut output back to that SVG file;
+the button is hidden for ordinary SVGs until they have been exported.
+
 - **Pan**: drag with the left mouse button (or use the view controls).
 - **Zoom**: mouse wheel, and the **-** / **+** buttons.
 - **Fit**: **Fit** button or `Ctrl+0`.

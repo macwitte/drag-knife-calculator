@@ -37,12 +37,18 @@ jobs:
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
-          gh release create "v$version" `
-            --target $env:GITHUB_SHA `
-            --generate-notes `
-            "dist/Drag-Knife-Calculator-Setup-$version.exe" `
-            "dist/Drag-Knife-Calculator-Setup-$version.exe.blockmap" `
-            dist/latest.yml `
-            docs/DOCUMENTATION.pdf `
-            docs/sbom.cdx.json `
-            docs/LICENSE_INFORMATION.md
+          $tag = "v$version"
+          $assets = @(
+            "dist/Drag-Knife-Calculator-Setup-$version.exe",
+            "dist/Drag-Knife-Calculator-Setup-$version.exe.blockmap",
+            'dist/latest.yml',
+            'docs/DOCUMENTATION.pdf',
+            'docs/sbom.cdx.json',
+            'docs/LICENSE_INFORMATION.md'
+          )
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+          } else {
+            gh release create $tag --target $env:GITHUB_SHA --generate-notes @assets
+          }
