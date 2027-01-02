@@ -19,6 +19,13 @@ knife path, lead-in/lead-out extensions (violet/teal), corner rotation arcs,
 numbered entry-point handles with in/out direction arrows, machine settings and
 generated G-code.
 
+### Save after the first SVG export
+
+![Save button after exporting an SVG](docs/screenshots/2d-toolpath-after-export.png)
+
+This capture starts with an ordinary SVG, exports it once, and then shows the
+new **Save** action beside **Export SVG**, **Save G-code** and **Copy**.
+
 ### Cut order, entry sliding and swivel reduction
 
 ![Cut order panel](docs/screenshots/2d-cut-order.png)

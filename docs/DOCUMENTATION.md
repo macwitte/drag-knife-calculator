@@ -626,6 +626,12 @@ The toolbar shows **Save** because this example is an exported project with
 valid embedded metadata. Save writes updated cut output back to that SVG file;
 the button is hidden for ordinary SVGs until they have been exported.
 
+![Save button after exporting an SVG](screenshots/2d-toolpath-after-export.png)
+
+This second capture starts with an ordinary SVG and shows the app after the
+first export, when **Save** becomes available beside **Export SVG**, **Save
+G-code** and **Copy**.
+
 - **Pan**: drag with the left mouse button (or use the view controls).
 - **Zoom**: mouse wheel, and the **-** / **+** buttons.
 - **Fit**: **Fit** button or `Ctrl+0`.
@@ -1157,8 +1163,8 @@ fixes to the drag-knife physics and 3D simulator.
   documentation PDF; single icon source at `src/assets/icons/icon.ico`.
 - **1.5.2** - Added a metadata-aware **Save** action that overwrites the current
   exported or restored project SVG without another location prompt.
-- **1.5.3** - Updated the toolbar screenshot using a capture of the running
-  Windows application; the image shows **Save**, **Save G-code** and **Copy**.
+- **1.5.3** - Added captures of the running Windows application showing the
+  metadata-aware **Save** action, including after the first SVG export.
 - **1.5.1** - Security hardening and dependency update: Electron 45.8.3 and
   electron-builder 26.18.1 with transitive overrides (zero npm audit
   vulnerabilities); trusted-sender validation and payload sanitization for IPC;
